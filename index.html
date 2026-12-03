@@ -1083,6 +1083,7 @@
                 <div class="nav-sub" id="group-envios-plotter">
                     <button class="nav-btn nav-child" data-view="envios-plotter" onclick="showView('envios-plotter')"><i data-lucide="send"></i> Envíos al plotter</button>
                     <button class="nav-btn nav-child" data-view="cola-plotter" onclick="showView('cola-plotter')"><i data-lucide="layers"></i> Cola de impresión</button>
+                    <button class="nav-btn nav-child" data-view="precios-plotter" onclick="showView('precios-plotter')"><i data-lucide="tag"></i> Lista de precios</button>
                 </div>
             </div>
 
@@ -1102,9 +1103,9 @@
 
 
             <button class="nav-btn" data-view="cotizador" onclick="showView('cotizador')"><i data-lucide="calculator"></i> Cotizador</button>
-            <button class="nav-btn" data-view="tarifa" onclick="showView('tarifa')"><i data-lucide="clock"></i> Tarifa</button>
             <button class="nav-btn" data-view="ideas" onclick="showView('ideas')"><i data-lucide="lightbulb"></i> Ideas</button>
             <button class="nav-btn" data-view="tareas" onclick="showView('tareas')"><i data-lucide="check-square"></i> Tareas</button>
+            <button class="nav-btn" data-view="tarifa" onclick="showView('tarifa')"><i data-lucide="settings"></i> Ajustes</button>
         </nav>
         <button class="logout-btn theme-toggle" onclick="toggleTema()"><span class="t-dark"><i data-lucide="sun"></i> Modo claro</span><span class="t-light"><i data-lucide="moon"></i> Modo oscuro</span></button>
         <button class="logout-btn" onclick="logout()">Cerrar sesión</button>
@@ -1551,6 +1552,17 @@
                 <button class="btn btn-ghost" onclick="showView('envios-plotter')">Ver envíos</button>
             </div>
             <div id="cola-plotter"></div>
+        </div>
+
+        <!-- LISTA DE PRECIOS DE LOS PLOTTERS -->
+        <div id="view-precios-plotter" class="view">
+            <div class="view-header">
+                <h2>Lista de precios</h2>
+                <button class="btn btn-ghost" onclick="listaAgregar()">＋ Agregar material</button>
+            </div>
+            <p class="text-gray" style="font-size:13px;margin:-6px 0 14px">Lo que nos cobran los plotters, sin IVA. Estos materiales son los que se eligen en el pedido y con los que la Cola de impresión calcula el costo. Para cambiar un precio, escribilo y salí del campo.</p>
+            <div id="lista-precios-aviso" style="margin-bottom:16px"></div>
+            <div id="lista-precios"></div>
         </div>
 
         <!-- NUEVO / EDITAR ENVÍO AL PLOTTER -->
@@ -2109,7 +2121,7 @@
         <!-- TARIFA -->
         <div id="view-tarifa" class="view">
             <div class="view-header">
-                <h2>Tarifa de mano de obra</h2>
+                <h2>Ajustes</h2>
             </div>
 
             <div class="form-card" style="max-width:780px;margin-bottom:24px">
@@ -2123,7 +2135,7 @@
                         <input type="number" id="tarifa-margen" placeholder="Ej: 30" step="1" min="0" max="999" style="width:100%" oninput="renderTarifa()">
                         <p style="font-size:12px;color:var(--gray-500);margin-top:8px;line-height:1.5">Precio sugerido = (materiales + MO) × (1 + margen).</p>
                     </div>
-                    <div>
+                    <div style="display:none">
                         <label style="font-size:13px;font-weight:600;display:block;margin-bottom:6px">Costo de materiales por tipo ($/m²)</label>
                         <div id="tarifa-mat-config"></div>
                         <button type="button" class="btn btn-ghost" style="margin-top:10px;font-size:12px;padding:5px 12px" onclick="tarifaAgregarMaterial()">+ Agregar tipo</button>
@@ -2139,7 +2151,7 @@
                 </div>
             </div>
 
-            <div class="table-wrap">
+            <div class="table-wrap" style="display:none">
                 <div class="table-wrap-header">
                     <h3>Análisis por pedido</h3>
                 </div>
@@ -2485,7 +2497,7 @@ document.getElementById('login-password').addEventListener('keydown', e => {
 const NAV_GROUPS = {
     pedidos: 'pedidos', nuevo: 'pedidos',
     gastos: 'gastos',   'nuevo-gasto': 'gastos',
-    'envios-plotter': 'envios-plotter', 'nuevo-envio': 'envios-plotter', 'cola-plotter': 'envios-plotter',
+    'envios-plotter': 'envios-plotter', 'nuevo-envio': 'envios-plotter', 'cola-plotter': 'envios-plotter', 'precios-plotter': 'envios-plotter',
     stock: 'stock',     'nuevo-stock': 'stock',
     clientes: 'clientes', 'nuevo-cliente': 'clientes',
 };
@@ -2516,6 +2528,7 @@ function showView(name) {
     if (name === 'nuevo-gasto')     resetGastoForm();
     if (name === 'envios-plotter')  renderEnviosTable();
     if (name === 'cola-plotter')    renderColaPlotter();
+    if (name === 'precios-plotter') renderListaPrecios();
     if (name === 'nuevo-envio')     resetEnvioForm();
     if (name === 'stock')           renderStockTable();
     if (name === 'nuevo-stock')     resetStockForm();
@@ -5184,7 +5197,7 @@ function renderTarifa() {
     if (gananciasResumen.length > 0) {
         const promedio  = gananciasResumen.reduce((a, b) => a + b, 0) / gananciasResumen.length;
         const positivos = gananciasResumen.filter(g => g >= 0).length;
-        resumenEl.style.display = 'grid';
+        resumenEl.style.display = 'none'; // oculto: el análisis por pedido se sacó de Ajustes
         resumenEl.innerHTML = [
             ['Pedidos analizados', `${gananciasResumen.length}`, ''],
             ['Ganancia promedio', formatPeso(promedio), promedio >= 0 ? 'var(--green)' : 'var(--red)'],
@@ -5586,6 +5599,118 @@ async function deleteRowEnvio(id) {
     await loadAll();
 }
 
+// ─── LISTA DE PRECIOS DE LOS PLOTTERS ─────────────────────────────────────────
+// Los materiales se guardan en tarifa_config.materiales como { "nombre": precio sin IVA }.
+// Para Pampa el nombre empieza con el código ("20103 · Vinilo UV + Corte Prof") y el precio es por m².
+// Para DTF el precio es por metro lineal (en la cola da igual: se multiplica por los metros de largo).
+const LISTA_PAMPA = [
+    // [sección, código, producto, $/m² sin IVA] — Lista de precios noviembre 2026
+    ['Ecosolvente', '11000', 'Vinilo / Lona Front 13 oz', 13900],
+    ['Ecosolvente', '11001', 'Vinilo + Troquel', 19400],
+    ['Ecosolvente', '10700', 'Microperforado', 18900],
+    ['Ecosolvente', '15200', 'Lona Backlight', 16700],
+    ['UV', '20101', 'Vinilo UV / Lona 13 oz UV', 17900],
+    ['UV', '20102', 'Vinilo UV + Troquel', 22700],
+    ['UV', '20103', 'Vinilo UV + Corte Prof', 25400],
+    ['UV', '20104', 'Vinilo UV + Corte Mixto', 27900],
+    ['UV', '25200', 'Esmerilado UV', 22200],
+    ['UV', '20700', 'Microperforado UV', 21200],
+    ['UV', '20101', 'Lona Backlight UV', 18500],
+    ['UV con blanco / laca', '20207', 'Vinilo UV + Blanco/Laca', 26400],
+    ['UV con blanco / laca', '20208', 'Vinilo UV + Blanco/Laca + Troquel', 30800],
+    ['UV con blanco / laca', '20209', 'Vinilo UV + Blanco/Laca + Corte Prof', 33500],
+    ['UV con blanco / laca', '20204', 'Vinilo UV + Blanco/Laca + Corte Mixto', 36100],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20401', 'Vinilo especial', 29800],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20402', 'Especial + Blanco/Laca + Troquel', 34300],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20403', 'Especial + Blanco/Laca + Corte Prof', 37000],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20204', 'Especial + Blanco/Laca + Corte Mixto', 39600],
+];
+const LISTA_DTF = [['DTF', 'DTF · metro lineal', 9000]];
+const LISTA_PAMPA_NOMBRE = 'noviembre 2026';
+const IVA = 0.21;
+
+function nombrePampa(f) { return `${f[1]} · ${f[2]}`; }
+
+function renderListaPrecios() {
+    const el = document.getElementById('lista-precios');
+    if (!el) return;
+    const mats = tarifaConfig.materiales || {};
+    const usados = new Set();
+    window._listaNombres = [];
+    const fila = (nombre, unidad) => {
+        usados.add(nombre);
+        const i = window._listaNombres.push(nombre) - 1;
+        const precio = mats[nombre];
+        const enUso = allPedidos.filter(p => p.material_tipo === nombre && p.estado !== 'entregado').length;
+        return `<tr>
+            <td style="font-weight:600">${esc(nombre)}${enUso ? ` <span class="text-gray" style="font-size:11px;font-weight:400">· ${enUso} pedido${enUso > 1 ? 's' : ''} activo${enUso > 1 ? 's' : ''}</span>` : ''}</td>
+            <td style="text-align:right;white-space:nowrap">${precio != null
+                ? `$ <input type="number" value="${precio}" step="100" min="0" style="width:100px;text-align:right" onchange="listaPrecioCambio(${i}, this.value)"> <span class="text-gray" style="font-size:11px">${unidad}</span>`
+                : `<span class="text-gray" style="font-size:12px">no cargado</span>`}</td>
+            <td style="text-align:right;white-space:nowrap" class="text-gray">${precio != null ? formatPeso(precio * (1 + IVA)) : ''}</td>
+            <td style="width:24px;text-align:right">${precio != null ? `<span style="cursor:pointer;color:var(--gray-500);font-size:16px" title="Quitar" onclick="listaBorrar(${i})">×</span>` : ''}</td>
+        </tr>`;
+    };
+    const tabla = (titulo, filas) => `<div class="table-wrap" style="margin-bottom:18px">
+        <div class="table-wrap-header"><h3>${titulo}</h3></div>
+        <table><thead><tr><th>Material</th><th style="text-align:right">Sin IVA</th><th style="text-align:right">Con IVA</th><th></th></tr></thead>
+        <tbody>${filas}</tbody></table></div>`;
+
+    let html = '';
+    const secciones = [...new Set(LISTA_PAMPA.map(f => f[0]))];
+    secciones.forEach(sec => {
+        html += tabla(`<span class="badge ${PLOTTERS.pampa.badge}">Pampa</span> ${sec}`,
+            LISTA_PAMPA.filter(f => f[0] === sec).map(f => fila(nombrePampa(f), '/m²')).join(''));
+    });
+    html += tabla(`<span class="badge ${PLOTTERS.dtf?.badge || ''}">DTF</span>`, LISTA_DTF.map(f => fila(f[1], '/m lineal')).join(''));
+    const otros = Object.keys(mats).filter(n => !usados.has(n));
+    if (otros.length) html += tabla('Otros materiales', otros.map(n => fila(n, '/m²')).join(''));
+
+    const faltan = LISTA_PAMPA.filter(f => mats[nombrePampa(f)] == null).length + LISTA_DTF.filter(f => mats[f[1]] == null).length;
+    document.getElementById('lista-precios-aviso').innerHTML = faltan
+        ? `<button class="btn btn-yellow" onclick="cargarListaPampa()">Cargar lista Pampa ${LISTA_PAMPA_NOMBRE} + DTF</button>
+           <span class="text-gray" style="font-size:13px;margin-left:8px">${faltan} material${faltan > 1 ? 'es' : ''} sin cargar</span>`
+        : '';
+    el.innerHTML = html;
+}
+
+async function cargarListaPampa() {
+    LISTA_PAMPA.forEach(f => { if (tarifaConfig.materiales[nombrePampa(f)] == null) tarifaConfig.materiales[nombrePampa(f)] = f[3]; });
+    LISTA_DTF.forEach(f => { if (tarifaConfig.materiales[f[1]] == null) tarifaConfig.materiales[f[1]] = f[2]; });
+    await saveMateriales();
+    renderListaPrecios();
+}
+
+async function listaPrecioCambio(i, valor) {
+    const nombre = window._listaNombres[i];
+    const v = parseFloat(valor);
+    if (!nombre || !(v >= 0)) return;
+    tarifaConfig.materiales[nombre] = v;
+    await saveMateriales();
+    renderListaPrecios();
+}
+
+async function listaBorrar(i) {
+    const nombre = window._listaNombres[i];
+    if (!nombre || !await confirmModal(`¿Quitar "${nombre}" de la lista? Los pedidos que lo usan quedan sin material.`)) return;
+    delete tarifaConfig.materiales[nombre];
+    await saveMateriales();
+    allPedidos.forEach(p => {
+        if (p.material_tipo === nombre) { p.material_tipo = null; sb.from('pedidos').update({ material_tipo: null }).eq('id', p.id); }
+    });
+    renderListaPrecios();
+}
+
+async function listaAgregar() {
+    const nombre = await promptValor({ titulo: 'Nuevo material', label: 'Nombre (si es de Pampa, empezá con el código)', placeholder: 'ej: 20103 · Vinilo UV + Corte Prof' });
+    if (!nombre) return;
+    const costo = await promptValor({ titulo: `Precio de "${nombre}"`, label: 'Precio sin IVA ($ por m² o por metro lineal)', tipo: 'number', placeholder: '0' });
+    if (!costo) return;
+    tarifaConfig.materiales[nombre] = Number(costo);
+    await saveMateriales();
+    renderListaPrecios();
+}
+
 // ─── COLA DEL PLOTTER ─────────────────────────────────────────────────────────
 // Pedidos con el archivo listo ("Esperando plotter"), agrupados por plotter + material.
 const COLA_DIAS_PLOTTER = 4;      // días hábiles que tarda el plotter (Pampa dice 72 h; contamos 4 por las dudas)
@@ -5594,7 +5719,10 @@ const COLA_FERIADOS = ['2026-12-08','2026-12-25','2027-01-01','2027-02-15','2027
     '2027-05-01','2027-05-25','2027-06-20','2027-07-09','2027-12-08','2027-12-25'];
 const COLA_COLOR = { rojo: '#ef4444', amarillo: '#eab308', verde: '#22c55e' };
 
-function colaPlotterKey(txt) {
+function colaPlotterKey(txt, material) {
+    const m = (material || '').toLowerCase();
+    if (m.startsWith('dtf')) return 'dtf';
+    if (/^\d{5}/.test(m)) return 'pampa';
     const t = (txt || '').toLowerCase();
     if (t.includes('gutenberg')) return 'gutenberg';
     if (t.includes('dtf')) return 'dtf';
@@ -5630,7 +5758,7 @@ function colaFechaCorta(iso) {
 function colaGrupos() {
     const grupos = {};
     allPedidos.filter(p => p.estado === 'espera_plotter').forEach(p => {
-        const plotter = colaPlotterKey(p.plotter_usado);
+        const plotter = colaPlotterKey(p.plotter_usado, p.material_tipo);
         const material = p.material_tipo || 'Sin material';
         const key = plotter + '|' + material;
         (grupos[key] ||= { plotter, material, pedidos: [] }).pedidos.push(p);
