@@ -1075,7 +1075,13 @@
                 <button class="nav-btn nav-parent" data-group="gastos" onclick="navGroupClick('gastos')"><i data-lucide="receipt"></i> Gastos<i data-lucide="chevron-right" class="nav-chevron"></i></button>
                 <div class="nav-sub" id="group-gastos">
                     <button class="nav-btn nav-child" data-view="nuevo-gasto" onclick="showView('nuevo-gasto')"><i data-lucide="plus-circle"></i> Nuevo gasto</button>
-                    <button class="nav-btn nav-child" data-view="envios-plotter" onclick="showView('envios-plotter')"><i data-lucide="printer"></i> Envíos al plotter</button>
+                </div>
+            </div>
+
+            <div class="nav-group">
+                <button class="nav-btn nav-parent" data-group="envios-plotter" onclick="navGroupClick('envios-plotter')"><i data-lucide="printer"></i> Plotter<i data-lucide="chevron-right" class="nav-chevron"></i></button>
+                <div class="nav-sub" id="group-envios-plotter">
+                    <button class="nav-btn nav-child" data-view="nuevo-envio" onclick="showView('nuevo-envio')"><i data-lucide="plus-circle"></i> Nuevo envío</button>
                 </div>
             </div>
 
@@ -1512,7 +1518,7 @@
         <!-- ENVÍOS AL PLOTTER -->
         <div id="view-envios-plotter" class="view">
             <div class="view-header">
-                <h2>Envíos al plotter</h2>
+                <h2>Plotter</h2>
                 <button class="btn btn-yellow" onclick="showView('nuevo-envio')">＋ Nuevo envío</button>
             </div>
             <div class="filters">
@@ -2464,7 +2470,8 @@ document.getElementById('login-password').addEventListener('keydown', e => {
 
 const NAV_GROUPS = {
     pedidos: 'pedidos', nuevo: 'pedidos',
-    gastos: 'gastos',   'nuevo-gasto': 'gastos',  'envios-plotter': 'gastos', 'nuevo-envio': 'gastos',
+    gastos: 'gastos',   'nuevo-gasto': 'gastos',
+    'envios-plotter': 'envios-plotter', 'nuevo-envio': 'envios-plotter',
     stock: 'stock',     'nuevo-stock': 'stock',
     clientes: 'clientes', 'nuevo-cliente': 'clientes',
 };
@@ -5732,7 +5739,7 @@ function editEnvio(id) {
 }
 
 function cancelEnvioForm() {
-    showView(document.getElementById('envio-id').value ? 'envios-plotter' : 'gastos');
+    showView('envios-plotter');
 }
 
 async function saveEnvio() {
