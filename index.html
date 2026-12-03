@@ -321,6 +321,7 @@
         .badge-recibido    { background: #f1f5f9; color: #64748b; }
         .badge-diseno      { background: #dbeafe; color: #1d4ed8; }
         .badge-plotter     { background: #f3e8ff; color: #7c3aed; }
+        .badge-espera_plotter { background: #faf5ff; color: #9333ea; border: 1.5px dashed #c084fc; }
         .badge-retirar     { background: #ffedd5; color: #c2410c; }
         .badge-preparacion { background: #fef9c3; color: #a16207; }
         .badge-cortar      { background: #ffe4e6; color: #be123c; }
@@ -941,6 +942,7 @@
         html[data-theme="dark"] .badge-particular,
         html[data-theme="dark"] .badge-plt-pampa   { background: rgba(59,130,246,.2); color: #93c5fd; }
         html[data-theme="dark"] .badge-plotter,
+        html[data-theme="dark"] .badge-espera_plotter,
         html[data-theme="dark"] .badge-gplotter,
         html[data-theme="dark"] .badge-plt-gutenberg { background: rgba(216,140,240,.2); color: #e4b5f7; }
         html[data-theme="dark"] .badge-retirar,
@@ -1115,6 +1117,7 @@
                 </div>
             </div>
 
+            <div id="dashboard-cola"></div>
             <div id="dashboard-entregas"></div>
             <div id="dashboard-tareas"></div>
 
@@ -1239,6 +1242,7 @@
                 <button class="filter-btn active" data-key="todos"       data-label="Todos"              onclick="setFilter('todos', this)">Todos</button>
                 <button class="filter-btn"         data-key="recibido"    data-label="Recibido"            onclick="setFilter('recibido', this)">Recibido</button>
                 <button class="filter-btn"         data-key="diseno"      data-label="En diseño"           onclick="setFilter('diseno', this)">En diseño</button>
+                <button class="filter-btn"         data-key="espera_plotter" data-label="Esperando plotter" onclick="setFilter('espera_plotter', this)">Esperando plotter</button>
                 <button class="filter-btn"         data-key="plotter"     data-label="Plotter"             onclick="setFilter('plotter', this)">Plotter</button>
                 <button class="filter-btn"         data-key="retirar"     data-label="Retirar"             onclick="setFilter('retirar', this)">Retirar</button>
                 <button class="filter-btn"         data-key="preparacion" data-label="Preparación"         onclick="setFilter('preparacion', this)">Preparación</button>
@@ -1318,6 +1322,7 @@
                         <select id="f-estado">
                             <option value="recibido">Recibido</option>
                             <option value="diseno">En diseño</option>
+                            <option value="espera_plotter">Esperando plotter (archivo listo)</option>
                             <option value="plotter">Enviado al plotter</option>
                             <option value="retirar">Listo para retirar</option>
                             <option value="preparacion">En preparación</option>
@@ -1376,6 +1381,11 @@
                         <label>Alto del trabajo (cm)</label>
                         <input type="number" id="f-alto-cm" placeholder="0" step="0.1" min="0" oninput="calcularArea()">
                         <span id="f-area-preview" style="font-size:12px;color:var(--gray-500);margin-top:2px"></span>
+                    </div>
+                    <div class="form-group">
+                        <label>Largo en el rollo (cm)</label>
+                        <input type="number" id="f-largo-lamina" placeholder="Ej: 17" step="0.1" min="0">
+                        <span style="font-size:12px;color:var(--gray-500);margin-top:2px">Lo que ocupa la lámina en el rollo de 1 m. Para la cola del plotter.</span>
                     </div>
                     <div class="form-group">
                         <label>Cargado por</label>
@@ -1517,6 +1527,7 @@
                 <button class="filter-btn"        id="fenv-plt-pampa"      onclick="setFilterEnvioPlotter('pampa',this)">Pampa</button>
                 <button class="filter-btn"        id="fenv-plt-dtf"        onclick="setFilterEnvioPlotter('dtf',this)">DTF</button>
             </div>
+            <div id="cola-plotter"></div>
             <div class="table-wrap">
                 <div id="envios-table"></div>
             </div>
@@ -2359,6 +2370,7 @@ const sb = createClient(SUPABASE_URL, SUPABASE_KEY);
 const ESTADOS = [
     { key: 'recibido',    label: 'Recibido',    color: '#94a3b8' },
     { key: 'diseno',      label: 'En diseño',   color: '#3b82f6' },
+    { key: 'espera_plotter', label: 'Esperando plotter', color: '#c084fc' },
     { key: 'plotter',     label: 'Plotter',     color: '#a855f7' },
     { key: 'retirar',     label: 'Retirar',     color: '#f97316' },
     { key: 'preparacion', label: 'Preparación', color: '#eab308' },
@@ -2481,7 +2493,7 @@ function showView(name) {
     if (name === 'dashboard')       renderDashboard();
     if (name === 'gastos')          renderGastosTable();
     if (name === 'nuevo-gasto')     resetGastoForm();
-    if (name === 'envios-plotter')  renderEnviosTable();
+    if (name === 'envios-plotter')  { renderColaPlotter(); renderEnviosTable(); }
     if (name === 'nuevo-envio')     resetEnvioForm();
     if (name === 'stock')           renderStockTable();
     if (name === 'nuevo-stock')     resetStockForm();
@@ -2648,6 +2660,8 @@ function renderDashboard() {
         btn.innerHTML = `<i data-lucide="${hideMontos ? 'eye-off' : 'eye'}" style="width:18px;height:18px;vertical-align:middle"></i>`;
         lucide.createIcons({ nodes: [btn] });
     }
+
+    renderColaDashboard();
 
     // Entregas próximas: pedidos sin entregar que vencen en los próximos 3 días (o ya vencidos)
     const dashEnt = document.getElementById('dashboard-entregas');
@@ -3042,7 +3056,7 @@ function resetForm() {
     document.getElementById('form-error').style.display = 'none';
     ['f-nombre','f-whatsapp','f-fecha-pedido','f-fecha-entrega','f-descripcion','f-notas','f-precio',
      'f-tipo-producto','f-cantidad','f-ancho-cm','f-alto-cm','f-plotter-usado',
-     'f-minutos-diseno','f-minutos-corte','f-costo-materiales']
+     'f-minutos-diseno','f-minutos-corte','f-costo-materiales','f-largo-lamina']
         .forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('f-area-preview').textContent = '';
     document.getElementById('f-estado').value = 'recibido';
@@ -3097,6 +3111,7 @@ function editPedido(id) {
     document.getElementById('f-minutos-diseno').value       = p.minutos_diseno != null ? p.minutos_diseno : '';
     document.getElementById('f-minutos-corte').value        = p.minutos_corte != null ? p.minutos_corte : '';
     document.getElementById('f-costo-materiales').value     = p.costo_materiales != null ? p.costo_materiales : '';
+    document.getElementById('f-largo-lamina').value         = p.largo_lamina_cm != null ? p.largo_lamina_cm : '';
     document.getElementById('btn-delete').style.display = 'inline-flex';
 }
 
@@ -3161,6 +3176,9 @@ async function savePedido() {
 
     const previo = id ? allPedidos.find(x => x.id === id) : null;
     if (!previo || previo.estado !== payload.estado) payload.estado_cambiado_at = new Date().toISOString();
+    // Largo en el rollo: solo se manda si se cargó o si ya tenía valor (así no falla si la columna todavía no existe)
+    const largoLam = parseFloat(document.getElementById('f-largo-lamina').value) || null;
+    if (largoLam != null || previo?.largo_lamina_cm != null) payload.largo_lamina_cm = largoLam;
 
     const { error } = id
         ? await sb.from('pedidos').update(payload).eq('id', id)
@@ -3169,7 +3187,11 @@ async function savePedido() {
     setFormLoading(false);
 
     if (error) {
-        errEl.textContent = 'Error al guardar. Intentá de nuevo.';
+        errEl.textContent = /largo_lamina_cm/.test(error.message || '')
+            ? 'Falta crear la columna largo_lamina_cm en Supabase (pedidos). Dejá el largo vacío o creala.'
+            : /estado/.test(error.message || '') && payload.estado === 'espera_plotter'
+            ? 'Supabase no acepta el estado "Esperando plotter" todavía (hay que sumarlo a la restricción de estado).'
+            : 'Error al guardar. Intentá de nuevo.';
         errEl.style.display = 'block';
         return;
     }
@@ -5532,11 +5554,136 @@ async function deleteRowEnvio(id) {
     await loadAll();
 }
 
+// ─── COLA DEL PLOTTER ─────────────────────────────────────────────────────────
+// Pedidos con el archivo listo ("Esperando plotter"), agrupados por plotter + material.
+const COLA_DIAS_PLOTTER = 4;      // días hábiles que tarda el plotter (Pampa dice 72 h; contamos 4 por las dudas)
+const COLA_ANCHO_ROLLO = 100;     // cm
+const COLA_FERIADOS = ['2026-12-08','2026-12-25','2027-01-01','2027-02-15','2027-02-16','2027-03-24','2027-04-02',
+    '2027-05-01','2027-05-25','2027-06-20','2027-07-09','2027-12-08','2027-12-25'];
+const COLA_COLOR = { rojo: '#ef4444', amarillo: '#eab308', verde: '#22c55e' };
+
+function colaPlotterKey(txt) {
+    const t = (txt || '').toLowerCase();
+    if (t.includes('gutenberg')) return 'gutenberg';
+    if (t.includes('dtf')) return 'dtf';
+    return 'pampa';
+}
+
+// Largo que ocupa el pedido en el rollo: el cargado, o estimado con medidas × cantidad / ancho del rollo
+function colaLargo(p) {
+    if (p.largo_lamina_cm) return { cm: Number(p.largo_lamina_cm), aprox: false };
+    if (p.ancho_cm && p.alto_cm) return { cm: Math.ceil(p.ancho_cm * p.alto_cm * (p.cantidad || 1) / COLA_ANCHO_ROLLO), aprox: true };
+    return { cm: 0, aprox: true };
+}
+
+// Fecha (YYYY-MM-DD) hasta la que se puede mandar para llegar a la entrega
+function colaMandarAntes(fechaEntrega) {
+    if (!fechaEntrega) return null;
+    const [y, m, d] = fechaEntrega.slice(0, 10).split('-').map(Number);
+    const f = new Date(y, m - 1, d);
+    let n = COLA_DIAS_PLOTTER;
+    while (n > 0) {
+        f.setDate(f.getDate() - 1);
+        const iso = f.toLocaleDateString('en-CA');
+        if (f.getDay() !== 0 && f.getDay() !== 6 && !COLA_FERIADOS.includes(iso)) n--;
+    }
+    return f.toLocaleDateString('en-CA');
+}
+
+function colaFechaCorta(iso) {
+    const [y, m, d] = iso.split('-').map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString('es-AR', { weekday: 'short', day: 'numeric', month: 'numeric' });
+}
+
+function colaGrupos() {
+    const grupos = {};
+    allPedidos.filter(p => p.estado === 'espera_plotter').forEach(p => {
+        const plotter = colaPlotterKey(p.plotter_usado);
+        const material = p.material_tipo || 'Sin material';
+        const key = plotter + '|' + material;
+        (grupos[key] ||= { plotter, material, pedidos: [] }).pedidos.push(p);
+    });
+    return Object.values(grupos).map(g => {
+        g.pedidos.forEach(p => { p._largo = colaLargo(p); p._mandar = colaMandarAntes(p.fecha_entrega); });
+        g.pedidos.sort((a, b) => (a._mandar || '9999').localeCompare(b._mandar || '9999'));
+        g.largo = Math.round(g.pedidos.reduce((s, p) => s + p._largo.cm, 0) * 10) / 10;
+        g.aprox = g.pedidos.some(p => p._largo.aprox);
+        const precio = tarifaConfig.materiales?.[g.material];
+        g.costo = precio ? (g.largo / 100) * (COLA_ANCHO_ROLLO / 100) * precio : null;
+        g.mandar = g.pedidos.find(p => p._mandar)?._mandar || null;
+        const dias = g.mandar ? diasParaEntrega(g.mandar) : null;
+        if (dias !== null && dias <= 0)       { g.nivel = 'rojo';     g.estado = dias < 0 ? '¡Atrasado! Mandar hoy' : 'Mandar hoy'; }
+        else if (dias !== null && dias <= 2)  { g.nivel = 'amarillo'; g.estado = `Mandar ${dias === 1 ? 'mañana' : 'en 2 días'} (${colaFechaCorta(g.mandar)})`; }
+        else if (g.largo >= COLA_ANCHO_ROLLO) { g.nivel = 'amarillo'; g.estado = 'Ya junta 1 m o más: conviene mandar'; }
+        else { g.nivel = 'verde'; g.estado = g.mandar ? `Puede esperar · mandar antes del ${colaFechaCorta(g.mandar)}` : 'Puede esperar (sin fecha de entrega)'; }
+        g.orden = { rojo: 0, amarillo: 1, verde: 2 }[g.nivel];
+        return g;
+    }).sort((a, b) => a.orden - b.orden || (a.mandar || '9999').localeCompare(b.mandar || '9999'));
+}
+
+function renderColaPlotter() {
+    const el = document.getElementById('cola-plotter');
+    if (!el) return;
+    const grupos = colaGrupos();
+    window._colaGrupos = grupos;
+    el.innerHTML = `<div style="margin:4px 0 22px">
+        <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:10px;display:flex;align-items:center;gap:6px">
+            <i data-lucide="layers" style="width:14px;height:14px;vertical-align:middle"></i> Cola del plotter
+            <span style="font-weight:500;color:var(--gray-500)">— pedidos con el archivo listo, esperando para mandar</span>
+        </div>
+        ${!grupos.length ? '<div class="text-gray" style="font-size:13px">No hay nada esperando. Pasá un pedido a "Esperando plotter" cuando su archivo esté listo.</div>' :
+        grupos.map((g, i) => `<div style="background:var(--white);border:2px solid var(--line);border-left:8px solid ${COLA_COLOR[g.nivel]};border-radius:10px;box-shadow:3px 3px 0 var(--line);padding:14px 16px;margin-bottom:12px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
+                <div style="font-weight:700;font-size:15px"><span class="badge ${PLOTTERS[g.plotter].badge}">${PLOTTERS[g.plotter].label}</span> ${esc(g.material)}</div>
+                <div style="font-weight:700;font-size:13px;color:${COLA_COLOR[g.nivel]}">${g.estado}</div>
+            </div>
+            <div style="font-size:13px;color:var(--gray-700);margin:6px 0 8px">
+                ${g.pedidos.length} pedido${g.pedidos.length > 1 ? 's' : ''} · <b>${g.aprox ? '~' : ''}${g.largo} cm</b> en el rollo
+                ${g.costo != null ? ` · costo aprox. <b>${hideMontos ? '$***' : formatPeso(g.costo)}</b>` : ''}
+            </div>
+            ${g.pedidos.map(p => `<div onclick="editPedido('${p.id}')" style="display:flex;gap:10px;align-items:center;font-size:13px;padding:5px 0;border-top:1px dashed var(--gray-200);cursor:pointer">
+                ${campanitaAlerta(p)}<span style="font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.cliente_nombre)} · ${esc(p.descripcion || '')}</span>
+                <span style="white-space:nowrap" title="${p._largo.aprox ? 'Estimado con medidas y cantidad. Cargá el largo real en el pedido.' : ''}">${p._largo.cm ? (p._largo.aprox ? '~' : '') + p._largo.cm + ' cm' : '<span class="text-gray">sin largo</span>'}</span>
+                <span style="white-space:nowrap;min-width:110px;text-align:right" class="text-gray">${p.fecha_entrega ? 'entrega ' + formatDate(p.fecha_entrega.slice(0, 10)) : 'sin fecha'}</span>
+            </div>`).join('')}
+            <div style="text-align:right;margin-top:10px"><button class="btn btn-yellow" onclick="mandarGrupoPlotter(${i})">📤 Mandar ahora</button></div>
+        </div>`).join('')}
+    </div>`;
+    lucide.createIcons({ nodes: [el] });
+}
+
+function renderColaDashboard() {
+    const el = document.getElementById('dashboard-cola');
+    if (!el) return;
+    const urgentes = colaGrupos().filter(g => g.nivel !== 'verde');
+    el.innerHTML = !urgentes.length ? '' : `<div style="margin-bottom:20px">
+        <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:10px;display:flex;align-items:center;gap:6px">
+            <i data-lucide="layers" style="width:14px;height:14px;color:#a855f7;vertical-align:middle"></i> Cola del plotter
+        </div>
+        <div style="display:flex;flex-direction:column;gap:6px">${urgentes.map(g => `<div onclick="showView('envios-plotter')" style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--white);border:2px solid var(--line);border-left:6px solid ${COLA_COLOR[g.nivel]};border-radius:8px;cursor:pointer;box-shadow:2px 2px 0 var(--line)">
+            <span style="font-size:13px;font-weight:600;flex:1">${PLOTTERS[g.plotter].label} · ${esc(g.material)} · ${g.pedidos.length} pedido${g.pedidos.length > 1 ? 's' : ''}, ${g.aprox ? '~' : ''}${g.largo} cm</span>
+            <span style="font-size:12px;font-weight:700;color:${COLA_COLOR[g.nivel]}">${g.estado}</span>
+        </div>`).join('')}</div></div>`;
+    if (urgentes.length) lucide.createIcons({ nodes: [el] });
+}
+
+// "Mandar ahora": abre el nuevo envío con los pedidos del grupo ya marcados.
+// Al guardarlo, saveEnvio pasa esos pedidos a "Plotter".
+function mandarGrupoPlotter(i) {
+    const g = (window._colaGrupos || [])[i];
+    if (!g) return;
+    showView('nuevo-envio');
+    document.getElementById('env-plotter').value = g.plotter;
+    document.getElementById('env-observacion').value = `${g.material} · ${g.aprox ? '~' : ''}${g.largo} cm`;
+    renderEnvioPedidosList(g.pedidos.map(p => p.id));
+}
+
+
 function renderEnvioPedidosList(selectedIds) {
     const container = document.getElementById('env-pedidos-list');
-    const activos = allPedidos.filter(p => p.estado === 'plotter');
+    const activos = allPedidos.filter(p => p.estado === 'espera_plotter' || p.estado === 'plotter' || selectedIds.includes(p.id));
     if (!activos.length) {
-        container.innerHTML = '<span class="text-gray" style="font-size:13px">No hay pedidos en estado plotter</span>';
+        container.innerHTML = '<span class="text-gray" style="font-size:13px">No hay pedidos esperando plotter ni en plotter</span>';
         return;
     }
     container.innerHTML = activos.map(p => `
@@ -5636,6 +5783,12 @@ async function saveEnvio() {
         errEl.textContent = 'Error al guardar. Intentá de nuevo.';
         errEl.style.display = 'block';
         return;
+    }
+
+    // Los pedidos del envío que estaban "Esperando plotter" pasan solos a "Plotter"
+    const aPlotter = pedidos_ids.filter(pid => allPedidos.find(p => p.id === pid)?.estado === 'espera_plotter');
+    if (aPlotter.length) {
+        await sb.from('pedidos').update({ estado: 'plotter', estado_cambiado_at: new Date().toISOString() }).in('id', aPlotter);
     }
 
     await loadAll();
