@@ -960,16 +960,101 @@
         html[data-theme="dark"] .st-price-off      { background: rgba(34,197,94,.2); color: #86efac; }
         html[data-theme="dark"] .badge-sofi        { background: rgba(236,72,153,.2); color: #f9a8d4; }
         html[data-theme="dark"] .tarea-vence.vencida { background: rgba(239,68,68,.2); color: #fca5a5; }
+
+        /* ===== MODOS SUAVES (03/12/2026) =====
+           Para usar muchas horas: sin blanco ni negro puros, sin puntitos ni brillos,
+           bordes y sombras grises finos y colores de estado más apagados.
+           Se activan con data-suave en <html> encima del claro o del oscuro. */
+        html[data-suave] {
+            --shadow-stamp: 0 1px 3px rgba(0,0,0,.10);
+            --shadow-stamp-hover: 0 2px 6px rgba(0,0,0,.14);
+            --shadow-stamp-press: 0 1px 2px rgba(0,0,0,.10);
+        }
+        html[data-suave] body { background-image: none !important; }
+        html[data-suave] .view-header h2,
+        html[data-suave] .login-card h1,
+        html[data-suave] .cotiz-pack-col-title { text-shadow: none !important; }
+        html[data-suave] .view-header h2,
+        html[data-suave] .login-card h1,
+        html[data-suave] .cotiz-pack-col-title { -webkit-text-stroke: 0; }
+        html[data-suave][data-theme="light"] .view-header h2,
+        html[data-suave][data-theme="light"] .login-card h1,
+        html[data-suave][data-theme="light"] .cotiz-pack-col-title { color: #4a4741; }
+        html[data-suave] .sidebar { box-shadow: none !important; }
+        html[data-suave] .brand-logo { filter: none !important; }
+        html[data-suave] .badge,
+        html[data-suave] [class*="badge-"] { filter: saturate(.6); }
+        html[data-suave] .modal { box-shadow: 0 10px 30px rgba(0,0,0,.25) !important; }
+
+        /* Suave claro: papel apagado */
+        html[data-suave][data-theme="light"] {
+            --black: #3a3833;
+            --line: #cfc8bb;
+            --on-yellow: #3f3820;
+            --white: #f2efe8;
+            --gray-50: #efece4;
+            --gray-100: #e9e5dc;
+            --gray-200: #dcd6cb;
+            --gray-300: #c9c2b4;
+            --gray-400: #a8a297;
+            --gray-500: #77726a;
+            --gray-600: #625e57;
+            --gray-700: #4a4741;
+            --cream: #e9e5dc;
+            --cream-200: #e1dcd1;
+            --cream-300: #d8d1c3;
+            --yellow: #e6d79a;
+            --yellow-dark: #d9c77f;
+        }
+        html[data-suave][data-theme="light"] body { background-color: #e9e5dc; }
+
+        /* Suave oscuro: gris pizarra */
+        html[data-suave][data-theme="dark"] {
+            --black: #d9d6cf;
+            --line: #4a4e55;
+            --white: #3b3f45;
+            --gray-50: #373a40;
+            --gray-100: #3f434a;
+            --gray-200: #4a4e55;
+            --gray-300: #5a5f67;
+            --gray-400: #7c8088;
+            --gray-500: #9c9890;
+            --gray-600: #b5b1a9;
+            --gray-700: #c9c5bd;
+            --cream: #33363b;
+            --cream-200: #3f434a;
+            --cream-300: #4a4e55;
+            --yellow: #cfc287;
+            --yellow-dark: #c2b575;
+            --lila: #b9a6cc;
+        }
+        html[data-suave][data-theme="dark"] body { background-color: #33363b; }
+        html[data-suave][data-theme="dark"] tr.row-entregado { background: #363a3f; }
+        html[data-suave][data-theme="dark"] input:focus,
+        html[data-suave][data-theme="dark"] select:focus,
+        html[data-suave][data-theme="dark"] textarea:focus { box-shadow: 0 0 0 3px rgba(185,166,204,.25); }
     </style>
     <script>
-        // Aplica el tema guardado antes de pintar (oscuro por defecto)
-        try { document.documentElement.dataset.theme = localStorage.getItem('ag-tema') || 'dark'; }
-        catch (e) { document.documentElement.dataset.theme = 'dark'; }
+        // Modos: light (claro), dark (oscuro), suave (claro apagado), suave-osc (gris pizarra). Oscuro por defecto.
+        const TEMAS = ['light', 'suave', 'dark', 'suave-osc'];
+        const TEMA_NOMBRE = { light: 'Claro', suave: 'Suave claro', dark: 'Oscuro', 'suave-osc': 'Suave oscuro' };
+        function aplicarTema(t) {
+            if (!TEMAS.includes(t)) t = 'dark';
+            const h = document.documentElement;
+            h.dataset.theme = (t === 'light' || t === 'suave') ? 'light' : 'dark';
+            if (t === 'suave' || t === 'suave-osc') h.dataset.suave = '1'; else delete h.dataset.suave;
+            h.dataset.tema = t;
+            const lbl = document.getElementById('tema-label');
+            if (lbl) lbl.textContent = 'Modo: ' + TEMA_NOMBRE[t];
+        }
+        try { aplicarTema(localStorage.getItem('ag-tema') || 'dark'); } catch (e) { aplicarTema('dark'); }
         function toggleTema() {
-            const nuevo = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-            document.documentElement.dataset.theme = nuevo;
+            const actual = document.documentElement.dataset.tema || 'dark';
+            const nuevo = TEMAS[(TEMAS.indexOf(actual) + 1) % TEMAS.length];
+            aplicarTema(nuevo);
             try { localStorage.setItem('ag-tema', nuevo); } catch (e) {}
         }
+        document.addEventListener('DOMContentLoaded', () => aplicarTema(document.documentElement.dataset.tema));
     </script>
 </head>
 <body>
@@ -1107,7 +1192,7 @@
             <button class="nav-btn" data-view="tareas" onclick="showView('tareas')"><i data-lucide="check-square"></i> Tareas</button>
             <button class="nav-btn" data-view="tarifa" onclick="showView('tarifa')"><i data-lucide="settings"></i> Ajustes</button>
         </nav>
-        <button class="logout-btn theme-toggle" onclick="toggleTema()"><span class="t-dark"><i data-lucide="sun"></i> Modo claro</span><span class="t-light"><i data-lucide="moon"></i> Modo oscuro</span></button>
+        <button class="logout-btn theme-toggle" onclick="toggleTema()" title="Cambiar entre Claro, Suave claro, Oscuro y Suave oscuro"><i data-lucide="palette"></i> <span id="tema-label">Modo</span></button>
         <button class="logout-btn" onclick="logout()">Cerrar sesión</button>
     </div>
 
