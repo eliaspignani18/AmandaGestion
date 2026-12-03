@@ -1081,7 +1081,8 @@
             <div class="nav-group">
                 <button class="nav-btn nav-parent" data-group="envios-plotter" onclick="navGroupClick('envios-plotter')"><i data-lucide="printer"></i> Plotter<i data-lucide="chevron-right" class="nav-chevron"></i></button>
                 <div class="nav-sub" id="group-envios-plotter">
-                    <button class="nav-btn nav-child" data-view="nuevo-envio" onclick="showView('nuevo-envio')"><i data-lucide="plus-circle"></i> Nuevo envío</button>
+                    <button class="nav-btn nav-child" data-view="envios-plotter" onclick="showView('envios-plotter')"><i data-lucide="send"></i> Envíos al plotter</button>
+                    <button class="nav-btn nav-child" data-view="cola-plotter" onclick="showView('cola-plotter')"><i data-lucide="layers"></i> Cola de impresión</button>
                 </div>
             </div>
 
@@ -1518,7 +1519,7 @@
         <!-- ENVÍOS AL PLOTTER -->
         <div id="view-envios-plotter" class="view">
             <div class="view-header">
-                <h2>Plotter</h2>
+                <h2>Envíos al plotter</h2>
                 <button class="btn btn-yellow" onclick="showView('nuevo-envio')">＋ Nuevo envío</button>
             </div>
             <div class="filters">
@@ -1533,10 +1534,18 @@
                 <button class="filter-btn"        id="fenv-plt-pampa"      onclick="setFilterEnvioPlotter('pampa',this)">Pampa</button>
                 <button class="filter-btn"        id="fenv-plt-dtf"        onclick="setFilterEnvioPlotter('dtf',this)">DTF</button>
             </div>
-            <div id="cola-plotter"></div>
             <div class="table-wrap">
                 <div id="envios-table"></div>
             </div>
+        </div>
+
+        <!-- COLA DE IMPRESIÓN -->
+        <div id="view-cola-plotter" class="view">
+            <div class="view-header">
+                <h2>Cola de impresión</h2>
+                <button class="btn btn-ghost" onclick="showView('envios-plotter')">Ver envíos</button>
+            </div>
+            <div id="cola-plotter"></div>
         </div>
 
         <!-- NUEVO / EDITAR ENVÍO AL PLOTTER -->
@@ -2471,7 +2480,7 @@ document.getElementById('login-password').addEventListener('keydown', e => {
 const NAV_GROUPS = {
     pedidos: 'pedidos', nuevo: 'pedidos',
     gastos: 'gastos',   'nuevo-gasto': 'gastos',
-    'envios-plotter': 'envios-plotter', 'nuevo-envio': 'envios-plotter',
+    'envios-plotter': 'envios-plotter', 'nuevo-envio': 'envios-plotter', 'cola-plotter': 'envios-plotter',
     stock: 'stock',     'nuevo-stock': 'stock',
     clientes: 'clientes', 'nuevo-cliente': 'clientes',
 };
@@ -2500,7 +2509,8 @@ function showView(name) {
     if (name === 'dashboard')       renderDashboard();
     if (name === 'gastos')          renderGastosTable();
     if (name === 'nuevo-gasto')     resetGastoForm();
-    if (name === 'envios-plotter')  { renderColaPlotter(); renderEnviosTable(); }
+    if (name === 'envios-plotter')  renderEnviosTable();
+    if (name === 'cola-plotter')    renderColaPlotter();
     if (name === 'nuevo-envio')     resetEnvioForm();
     if (name === 'stock')           renderStockTable();
     if (name === 'nuevo-stock')     resetStockForm();
@@ -5635,8 +5645,7 @@ function renderColaPlotter() {
     window._colaGrupos = grupos;
     el.innerHTML = `<div style="margin:4px 0 22px">
         <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:10px;display:flex;align-items:center;gap:6px">
-            <i data-lucide="layers" style="width:14px;height:14px;vertical-align:middle"></i> Cola del plotter
-            <span style="font-weight:500;color:var(--gray-500)">— pedidos con el archivo listo, esperando para mandar</span>
+            <span style="font-weight:500;color:var(--gray-500)">Pedidos con el archivo listo ("Esperando plotter"), agrupados por plotter y material.</span>
         </div>
         ${!grupos.length ? '<div class="text-gray" style="font-size:13px">No hay nada esperando. Pasá un pedido a "Esperando plotter" cuando su archivo esté listo.</div>' :
         grupos.map((g, i) => `<div style="background:var(--white);border:2px solid var(--line);border-left:8px solid ${COLA_COLOR[g.nivel]};border-radius:10px;box-shadow:3px 3px 0 var(--line);padding:14px 16px;margin-bottom:12px">
@@ -5667,7 +5676,7 @@ function renderColaDashboard() {
         <div style="font-size:13px;font-weight:700;color:var(--gray-700);margin-bottom:10px;display:flex;align-items:center;gap:6px">
             <i data-lucide="layers" style="width:14px;height:14px;color:#a855f7;vertical-align:middle"></i> Cola del plotter
         </div>
-        <div style="display:flex;flex-direction:column;gap:6px">${urgentes.map(g => `<div onclick="showView('envios-plotter')" style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--white);border:2px solid var(--line);border-left:6px solid ${COLA_COLOR[g.nivel]};border-radius:8px;cursor:pointer;box-shadow:2px 2px 0 var(--line)">
+        <div style="display:flex;flex-direction:column;gap:6px">${urgentes.map(g => `<div onclick="showView('cola-plotter')" style="display:flex;align-items:center;gap:10px;padding:8px 12px;background:var(--white);border:2px solid var(--line);border-left:6px solid ${COLA_COLOR[g.nivel]};border-radius:8px;cursor:pointer;box-shadow:2px 2px 0 var(--line)">
             <span style="font-size:13px;font-weight:600;flex:1">${PLOTTERS[g.plotter].label} · ${esc(g.material)} · ${g.pedidos.length} pedido${g.pedidos.length > 1 ? 's' : ''}, ${g.aprox ? '~' : ''}${g.largo} cm</span>
             <span style="font-size:12px;font-weight:700;color:${COLA_COLOR[g.nivel]}">${g.estado}</span>
         </div>`).join('')}</div></div>`;
