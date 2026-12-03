@@ -1390,6 +1390,11 @@
                         <span id="f-area-preview" style="font-size:12px;color:var(--gray-500);margin-top:2px"></span>
                     </div>
                     <div class="form-group">
+                        <label>Material</label>
+                        <select id="f-material"></select>
+                        <span style="font-size:12px;color:var(--gray-500);margin-top:2px">Los materiales y su precio por m² se cargan en Tarifa.</span>
+                    </div>
+                    <div class="form-group">
                         <label>Largo en el rollo (cm)</label>
                         <input type="number" id="f-largo-lamina" placeholder="Ej: 17" step="0.1" min="0">
                         <span style="font-size:12px;color:var(--gray-500);margin-top:2px">Lo que ocupa la lámina en el rollo de 1 m. Para la cola del plotter.</span>
@@ -3077,12 +3082,20 @@ function resetForm() {
         .forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('f-area-preview').textContent = '';
     document.getElementById('f-estado').value = 'recibido';
+    llenarSelectMaterial('');
     document.getElementById('ac-dropdown').classList.remove('open');
     seleccionarCargadoPor('Eli');
     seleccionarCobrado('false');
     seleccionarCobrador('Eli');
     seleccionarOrigen('');
     document.getElementById('cobrado-por-group').style.display = 'none';
+}
+
+function llenarSelectMaterial(sel) {
+    const tipos = Object.keys(tarifaConfig.materiales || {});
+    if (sel && !tipos.includes(sel)) tipos.push(sel);
+    document.getElementById('f-material').innerHTML = ['<option value="">— sin material</option>',
+        ...tipos.map(t => `<option value="${esc(t)}"${t === sel ? ' selected' : ''}>${esc(t)}</option>`)].join('');
 }
 
 function calcularArea() {
@@ -3129,6 +3142,7 @@ function editPedido(id) {
     document.getElementById('f-minutos-corte').value        = p.minutos_corte != null ? p.minutos_corte : '';
     document.getElementById('f-costo-materiales').value     = p.costo_materiales != null ? p.costo_materiales : '';
     document.getElementById('f-largo-lamina').value         = p.largo_lamina_cm != null ? p.largo_lamina_cm : '';
+    llenarSelectMaterial(p.material_tipo || '');
     document.getElementById('btn-delete').style.display = 'inline-flex';
 }
 
@@ -3189,6 +3203,7 @@ async function savePedido() {
         minutos_diseno:       parseInt(document.getElementById('f-minutos-diseno').value) || null,
         minutos_corte:        parseInt(document.getElementById('f-minutos-corte').value) || null,
         costo_materiales:     parseFloat(document.getElementById('f-costo-materiales').value) || null,
+        material_tipo:        document.getElementById('f-material').value || null,
     };
 
     const previo = id ? allPedidos.find(x => x.id === id) : null;
