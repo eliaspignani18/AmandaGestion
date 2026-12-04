@@ -1643,9 +1643,11 @@
         <div id="view-precios-plotter" class="view">
             <div class="view-header">
                 <h2>Lista de precios</h2>
-                <button class="btn btn-ghost" onclick="listaAgregar()">＋ Agregar material</button>
+                <button class="btn btn-ghost" id="lista-btn-agregar" onclick="listaAgregar()">＋ Agregar material</button>
             </div>
-            <p class="text-gray" style="font-size:13px;margin:-6px 0 14px">Lo que nos cobran los plotters, sin IVA. Estos materiales son los que se eligen en el pedido y con los que la Cola de impresión calcula el costo. Para cambiar un precio, escribilo y salí del campo.</p>
+            <div class="filters" id="lista-precios-tabs"></div>
+            <div class="filters" id="lista-precios-subtabs" style="margin-top:-6px"></div>
+            <p class="text-gray" id="lista-precios-desc" style="font-size:13px;margin:-6px 0 14px"></p>
             <div id="lista-precios-aviso" style="margin-bottom:16px"></div>
             <div id="lista-precios"></div>
         </div>
@@ -5716,7 +5718,290 @@ const LISTA_DTF = [['DTF', 'DTF · metro lineal', 9000]];
 const LISTA_PAMPA_NOMBRE = 'noviembre 2026';
 const IVA = 0.21;
 
+const LISTA_IMPRESIA = [
+    // [sección, producto, x1, +6, +12, x mayor] — precios por unidad (resma, blister, rollo), lista al 01/12/2026
+    ["Plotter Cameo", "Cuchilla (blade)", 57500, null, null, 46000],
+    ["Plotter Cameo", "Cuchilla (estandar)", 57500, null, null, null],
+    ["Plotter Cameo", "Cuchilla autoregulable", 57500, null, null, null],
+    ["Plotter Cameo", "Cuchilla corte profundo (2mm)", 90500, null, null, null],
+    ["Plotter Cameo", "Cuchilla cross cutter (corte transversal)", 22900, null, null, 18320],
+    ["Plotter Cameo", "Cuchilla para tela", 57500, null, null, 46000],
+    ["Plotter Cameo", "Cuchilla premium (3 veces mas de duracion)", 74000, null, null, null],
+    ["Plotter Cameo", "Tapete de corte alternativo Cameo (30x30) Apto Cameo 3, 4 y 5", 32400, null, null, 25920],
+    ["Plotter Cameo", "Tapete de corte alternativo Cameo (45x30) Apto Cameo 3, 4 y 5", 76500, null, null, null],
+    ["Plotter Cameo", "Tapete de corte alternativo Cameo (60x30) Apto Cameo 3, 4 y 5", 57000, null, null, 45600],
+    ["Plotter Cameo", "Tapete de corte Silhouette Cameo (30x30) Apto Cameo 3, 4 y 5", 87000, null, null, 69600],
+    ["Plotter Cameo", "Tapete de corte Silhouette Cameo (60x30) Apto Cameo 3, 4 y 5", 98000, null, null, null],
+    ["Plotter Cameo", "Tapete de corte Silhouette Cameo light tack (agarre suave) (30x30) Apto Cameo 3, 4 y 5", 76500, null, null, 61200],
+    ["Plotter Cameo", "Tapete pixscan Silhouette Cameo (21x30) Apto Cameo 3, 4 y 5", 65000, null, null, 52000],
+    ["Plotter Cameo", "Silhouette cuchilla autoajustable (autoblade 4)", 53000, null, null, null],
+    ["Plotter Cameo", "Silhouette cuchilla de fuerza (kraft blade 2mm)", 69500, null, null, 55600],
+    ["Plotter Cameo", "Silhouette cuchilla de fuerza (kraft blade 3mm)", 69500, null, null, 55600],
+    ["Plotter Cameo", "Silhouette cuchilla giratoria (rotary blade)", 97500, null, null, 78000],
+    ["Plotter Cameo", "Silhouette cuchilla perforadora (Punch tool blade)", 53000, null, null, 42400],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 10x15cm - 200grs - Resma de 100 hojas", 4500, 4275, 4095, 3600],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 10x15cm - 200grs - Resma de 20 hojas", 1330, 1264, 1210, 1064],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 10x15cm - 200grs - Resma de 50 hojas", 2700, 2565, 2457, 2160],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 10x15cm - 230grs - Resma de 100 hojas", 4500, 4275, 4095, 3600],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 13x18cm - 200grs - Resma de 100 hojas", 6300, 5985, 5733, 5040],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 13x18cm - 200grs - Resma de 20 hojas", 2600, 2470, 2366, 2080],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 13x18cm - 200grs - Resma de 50 hojas", 4300, 4085, 3913, 3440],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 15x21cm - 200grs - Resma de 100 hojas", 8200, 7790, 7462, 6560],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 15x21cm - 200grs - Resma de 20 hojas", 2900, 2755, 2639, 2320],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - Cortados 15x21cm - 200grs - Resma de 50 hojas", 5100, 4845, 4641, 4080],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 130grs - Resma de 20 hojas - A3 - Autoadhesivo", 9800, 9310, 8918, 7840],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 140grs - Resma de 20 hojas - A3", 9800, 9310, 8918, 7840],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 180grs - Resma de 100 hojas - A3", 26200, 24890, 23842, 20960],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 180grs - Resma de 20 hojas - A3", 8400, 7980, 7644, 6720],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 180grs - Resma de 50 hojas - A3", 18600, 17670, 16926, 14880],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Resma de 100 hojas - A3", 29500, 28025, 26845, 23600],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Resma de 20 hojas - A3", 7100, 6745, 6461, 5680],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 115grs - Resma de 100 hojas - A3+", 26700, 25365, 24297, 21360],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 115grs - Resma de 50 hojas - A3+", 16400, 15580, 14924, 13120],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 130grs - Resma de 20 hojas - A3+", 10300, 9785, 9373, 8240],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 130grs - Resma de 20 hojas - A3+ - Autoadhesivo", 12000, 11400, 10920, 9600],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 130grs - Resma de 50 hojas - A3+ - Autoadhesivo", 27900, 26505, 25389, 22320],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Resma de 100 hojas - A3+", 37700, 35815, 34307, 30160],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Resma de 20 hojas - A3+", 10100, 9595, 9191, 8080],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Resma de 50 hojas - A3+", 20000, 19000, 18200, 16000],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 220grs - Resma de 20 hojas - A3+ - Doble Faz", 14000, 13300, 12740, 11200],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 230grs - Resma de 20 hojas - A3+", 10200, 9690, 9282, 8160],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 230grs - Resma de 50 hojas - A3+", 20900, 19855, 19019, 16720],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 115grs - Resma de 100 hojas - A4", 10700, 10165, 9737, 8560],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 115grs - Resma de 200 hojas - A4", 19800, 18810, 18018, 15840],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 120grs - Resma de 100 hojas - A4", 10700, 10165, 9737, 8560],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 120grs - Resma de 100 hojas - A4 - Doble Faz", 16000, 15200, 14560, 12800],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 120grs - Resma de 50 hojas - A4", 6100, 5795, 5551, 4880],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 130grs - Resma de 100 hojas - A4", 11000, 10450, 10010, 8800],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 130grs - Resma de 100 hojas - A4 - Autoadhesivo", 21600, 20520, 19656, 17280],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 130grs - Resma de 20 hojas - A4 - Autoadhesivo", 6400, 6080, 5824, 5120],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 130grs - Resma de 50 hojas - A4 - Autoadhesivo", 12600, 11970, 11466, 10080],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 140grs - Resma de 100 hojas - A4", 13500, 12825, 12285, 10800],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 150grs - Resma de 100 hojas - A4", 12800, 12160, 11648, 10240],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 150grs - Resma de 100 hojas - A4 - Doble Faz", 17900, 17005, 16289, 14320],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 150grs - Resma de 20 hojas - A4", 3700, 3515, 3367, 2960],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 150grs - Resma de 20 hojas - A4 - Doble Faz", 5200, 4940, 4732, 4160],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 150grs - Resma de 50 hojas - A4", 7600, 7220, 6916, 6080],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 150grs - Resma de 50 hojas - A4 - Doble Faz", 10300, 9785, 9373, 8240],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 160grs - Resma de 100 hojas - A4", 16100, 15295, 14651, 12880],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 180grs - Resma de 100 hojas - A4", 13800, 13110, 12558, 11040],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 180grs - Resma de 20 hojas - A4", 4100, 3895, 3731, 3280],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 180grs - Resma de 50 hojas - A4", 8100, 7695, 7371, 6480],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Resma de 100 hojas - A4", 14600, 13870, 13286, 11680],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Resma de 20 hojas - A4", 5000, 4750, 4550, 4000],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 220grs - Resma de 100 hojas - A4 - Doble Faz", 21000, 19950, 19110, 16800],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 230grs - Resma de 100 hojas - A4", 15300, 14535, 13923, 12240],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 230grs - Resma de 20 hojas - A4", 4800, 4560, 4368, 3840],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 230grs - Resma de 50 hojas - A4", 8700, 8265, 7917, 6960],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 250grs - Resma de 20 hojas - A4", 4600, 4370, 4186, 3680],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 260grs - Resma de 100 hojas - A4", 18500, 17575, 16835, 14800],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 260grs - Resma de 20 hojas - A4", 6400, 6080, 5824, 5120],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 260grs - Resma de 50 hojas - A4", 10700, 10165, 9737, 8560],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 130grs - Rollo de 0,61x30 metros", 40900, 38855, 37219, 32720],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 180grs - Rollo de 0,33x30 metros", 30000, 28500, 27300, 24000],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 180grs - Rollo de 0,61x30 metros", 45500, 43225, 41405, 36400],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 180grs - Rollo de 0,91x30 metros", 76000, 72200, 69160, 60800],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Rollo de 0,33x10 metros", 12500, 11875, 11375, 10000],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Rollo de 0,61x10 metros", 17900, 17005, 16289, 14320],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy - 200grs - Rollo de 0,91x10 metros", 22500, 21375, 20475, 18000],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy Autoadhesivo - Rollo de 0,33x10 metros", 21400, 20330, 19474, 17120],
+    ["Papel fotográfico brillante (glossy)", "Papel Foto Glossy Autoadhesivo - Rollo de 0,61x10 metros", 38100, 36195, 34671, 30480],
+    ["Papel fotográfico matte", "Papel Foto Matte - 90grs - Resma de 100 hojas - A3", 15900, 15105, 14469, 12720],
+    ["Papel fotográfico matte", "Papel Foto Matte - 108 / 110grs - Resma de 100 hojas - A3", 14800, 14060, 13468, 11840],
+    ["Papel fotográfico matte", "Papel Foto Matte - 108grs - Resma de 100 hojas - A3+", 21500, 20425, 19565, 17200],
+    ["Papel fotográfico matte", "Papel Foto Matte - 108grs - Resma de 200 hojas - A3+", 41400, 39330, 37674, 33120],
+    ["Papel fotográfico matte", "Papel Foto Matte - 110grs - Resma de 20 hojas - A3+ - Autoadhesivo", 12100, 11495, 11011, 9680],
+    ["Papel fotográfico matte", "Papel Foto Matte - 140grs - Resma de 50 hojas - A3+ - Doble Faz", 21500, 20425, 19565, 17200],
+    ["Papel fotográfico matte", "Papel Foto Matte - 220grs - Resma de 50 hojas - A3+ - Doble Faz", 26700, 25365, 24297, 21360],
+    ["Papel fotográfico matte", "Papel Foto Matte - 108 / 110grs - Resma de 100 hojas - A4", 8400, 7980, 7644, 6720],
+    ["Papel fotográfico matte", "Papel Foto Matte - 108grs - Resma de 250 hojas - A4", 20300, 19285, 18473, 16240],
+    ["Papel fotográfico matte", "Papel Foto Matte - 110grs - Resma de 100 hojas - A4 - Autoadhesivo", 22600, 21470, 20566, 18080],
+    ["Papel fotográfico matte", "Papel Foto Matte - 110grs - Resma de 20 hojas - A3 - Autoadhesivo", 11600, 11020, 10556, 9280],
+    ["Papel fotográfico matte", "Papel Foto Matte - 110grs - Resma de 20 hojas - A4 - Autoadhesivo", 5500, 5225, 5005, 4400],
+    ["Papel fotográfico matte", "Papel Foto Matte - 128 / 130grs - Resma de 100 hojas - A4", 13000, 12350, 11830, 10400],
+    ["Papel fotográfico matte", "Papel Foto Matte - 140grs - Resma de 100 hojas - A4 - Doble Faz", 15900, 15105, 14469, 12720],
+    ["Papel fotográfico matte", "Papel Foto Matte - 140grs - Resma de 50 hojas - A4 - Doble Faz", 8800, 8360, 8008, 7040],
+    ["Papel fotográfico matte", "Papel Foto Matte - 190grs - Resma de 100 hojas - A4", 15300, 14535, 13923, 12240],
+    ["Papel fotográfico matte", "Papel Foto Matte - 190grs - Resma de 50 hojas - A4", 8000, 7600, 7280, 6400],
+    ["Papel fotográfico matte", "Papel Foto Matte - 220grs - Resma de 100 hojas - A4 - Doble Faz", 21800, 20710, 19838, 17440],
+    ["Papel fotográfico matte", "Papel Foto Matte - 220grs - Resma de 20 hojas - A4 - Doble Faz", 5200, 4940, 4732, 4160],
+    ["Papel fotográfico matte", "Papel Foto Matte - 220grs - Resma de 50 hojas - A4 - Doble Faz", 11600, 11020, 10556, 9280],
+    ["Papel fotográfico matte", "Papel Foto Matte - 250grs - Resma de 50 hojas - A4 - Doble Faz", 15600, 14820, 14196, 12480],
+    ["Papel fotográfico matte", "Papel Foto Matte - 108grs - Rollo de 0,33x30 metros", 19300, 18335, 17563, 15440],
+    ["Papel fotográfico matte", "Papel Foto Matte - 108grs - Rollo de 0,61x30 metros", 33100, 31445, 30121, 26480],
+    ["Papel fotográfico matte", "Papel Foto Matte - 108grs - Rollo de 0,91x30 metros", 42100, 39995, 38311, 33680],
+    ["Papeles especiales", "Papel inkjet Canvas - 250grs - Resma de 20 hojas - A3", 15300, 14535, 13923, 12240],
+    ["Papeles especiales", "Papel Foto Glossy Imantado - 690grs - Resma de 10 hojas - A4", 23400, 22230, 21294, 18720],
+    ["Papeles especiales", "Papel Foto Glossy Imantado - 690grs - Resma de 5 hojas - A4", 13000, 12350, 11830, 10400],
+    ["Papeles especiales", "Papel Foto Glossy Texturado Perlado - 200grs - Resma de 20 hojas - A4", 4500, 4275, 4095, 3600],
+    ["Papeles especiales", "Papel Foto Glossy Texturado Simil Cuero - 200grs - Resma de 20 hojas - A4", 4500, 4275, 4095, 3600],
+    ["Papeles especiales", "Papel Foto Glossy Texturado Simil Tela - 200grs - Resma de 20 hojas - A4", 4500, 4275, 4095, 3600],
+    ["Papeles especiales", "Papel Foto Matte Fine Art - 230grs - Resma de 20 hojas - A4", 11900, 11305, 10829, 9520],
+    ["Papeles especiales", "Papel Foto Matte Texturado Perlado - 200grs - Resma de 20 hojas - A4", 4100, 3895, 3731, 3280],
+    ["Papeles especiales", "Papel Foto Matte Texturado Simil Cuero - 200grs - Resma de 20 hojas - A4", 4100, 3895, 3731, 3280],
+    ["Papeles especiales", "Papel Foto Matte Texturado Simil Tela - 200grs - Resma de 20 hojas - A4", 4100, 3895, 3731, 3280],
+    ["Papeles especiales", "Papel Foto Premium Luster - 200grs - Resma de 20 hojas - A4", 9000, 8550, 8190, 7200],
+    ["Papeles especiales", "Papel Foto Premium Rc Glossy - 200grs - Resma de 20 hojas - A4", 13200, 12540, 12012, 10560],
+    ["Papeles especiales", "Papel Foto Premium Satinado - 200grs - Resma de 20 hojas - A4", 9400, 8930, 8554, 7520],
+    ["Papeles especiales", "Papel Foto Premium Wove - 200grs - Resma de 20 hojas - A4", 10200, 9690, 9282, 8160],
+    ["Papeles especiales", "Papel Foto Semitransparente Adhesivo - 150grs - Resma de 20 hojas - A4", 12700, 12065, 11557, 10160],
+    ["Papeles especiales", "Papel Glossy Dorado (Gold) - 260grs - Resma de 20 hojas - A4", 8200, 7790, 7462, 6560],
+    ["Papeles especiales", "Papel Glossy Metalizado - 260grs - Resma de 10 hojas - A4", 10400, 9880, 9464, 8320],
+    ["Papeles especiales", "Papel Glossy Plateado (Silver) - 260grs - Resma de 20 hojas - A4", 8200, 7790, 7462, 6560],
+    ["Papeles especiales", "Papel inkjet Canvas - 250grs - Resma de 20 hojas - A4", 12500, 11875, 11375, 10000],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Etiquetas Autoadhesivas para Cd / Dvd - Resma de 20 hojas - A4", 14700, 13965, 13377, 11760],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Holografico Autoadhesivo Fantasia Olas de Agua Resist al Agua 180 grs - Hoja Suelta", 1120, 1064, 1019, 896],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Holografico Autoadhesivo Fantasia Olas de Agua Resist al Agua 180 grs - Resma de 100 hojas - A4", 79500, 75525, 72345, 63600],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Holografico Autoadhesivo Fantasia Piel de Serpiente Resist al Agua 180 grs - Hoja Suelta", 1240, 1178, 1128, 992],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Holografico Autoadhesivo Fantasia Piel de Serpiente Resist al Agua 180 grs - Resma de 100 hojas - A4", 90500, 85975, 82355, 72400],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Holografico Autoadhesivo Fantasia Plano de Luz Inclinado Resist al Agua 180 grs - Hoja Suelta", 1120, 1064, 1019, 896],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Holografico Autoadhesivo Fantasia Plano de Luz Inclinado Resist al Agua 180 grs - Resma de 100 hojas - A4", 79500, 75525, 72345, 63600],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Holografico Autoadhesivo Fantasia Transparente Resist al Agua 180 grs - Hoja Suelta", 1120, 1064, 1019, 896],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Holografico Autoadhesivo Fantasia Transparente Resist al Agua 180 grs - Resma de 100 hojas - A4", 79500, 75525, 72345, 63600],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Kraft 125 grs - Resma de 20 hojas - A4", 7200, 6840, 6552, 5760],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Kraft 125 grs - Hoja Suelta", 520, 494, 473, 416],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Kraft 200 grs - Hoja Suelta", 520, 494, 473, 416],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Kraft 200 grs - Resma de 20 hojas - A4", 7200, 6840, 6552, 5760],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Kraft Autoadhesivo 180 grs - Hoja Suelta", 700, 665, 637, 560],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Kraft Autoadhesivo 180 grs - Resma de 100 hojas - A4", 39200, 37240, 35672, 31360],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Amarillo Matte 180 grs - Hoja Suelta", 310, 295, 282, 248],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Amarillo Matte 180 grs - Resma de 100 hojas - A4", 16000, 15200, 14560, 12800],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Blanco Matte 180 grs - Hoja Suelta", 310, 295, 282, 248],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Blanco Matte 180 grs - Resma de 100 hojas - A4", 16000, 15200, 14560, 12800],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Celeste Matte 180 grs - Hoja Suelta", 310, 295, 282, 248],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Celeste Matte 180 grs - Resma de 100 hojas - A4", 16000, 15200, 14560, 12800],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Cuerina Blanca Autoadhesiva 160grs - Hoja Suelta", 610, 580, 555, 488],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Cuerina Blanca Autoadhesiva 160grs - Resma de 100 hojas - A4", 38000, 36100, 34580, 30400],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Rosa Matte 180 grs - Hoja Suelta", 310, 295, 282, 248],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Rosa Matte 180 grs - Resma de 100 hojas - A4", 16000, 15200, 14560, 12800],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Verde Matte 180 grs - Hoja Suelta", 310, 295, 282, 248],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Opalina Verde Matte 180 grs - Resma de 100 hojas - A4", 16000, 15200, 14560, 12800],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel PET Vinilico Autoadhesivo Blanco (Filmilo) - Hoja Suelta - A4", 760, 722, 692, 608],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel PET Vinilico Autoadhesivo Blanco (Filmilo) - Resma de 20 hojas - A4", 11900, 11305, 10829, 9520],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel PET Vinilico Autoadhesivo Semi transparente (Filmilo) - Hoja Suelta - A4", 760, 722, 692, 608],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel PET Vinilico Autoadhesivo Semi transparente (Filmilo) - Resma de 20 hojas - A4", 11900, 11305, 10829, 9520],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Tatuajes Temporales - Resma de 10 hojas - A4", 34100, 32395, 31031, 27280],
+    ["Papeles varios (autoadhesivos, opalina, kraft)", "Papel Tatuajes Temporales - Resma de 5 hojas - A4", 21200, 20140, 19292, 16960],
+    ["Plastificado", "Plancha de PVC flexible para plastificado en frio (unidad)", 1500, null, null, 1200],
+    ["Plastificado", "Rollo para laminado glossy de 25 micrones 33cm x 150m", 21700, null, null, 17360],
+    ["Plastificado", "Rollo para laminado glossy de 32 micrones 22cm x 150m", 31900, null, null, 25520],
+    ["Plastificado", "Rollo para laminado matte de 32 micrones 33cm x 150m", 68500, null, null, 54800],
+    ["Plastificado", "Plastificadora / Laminadora A3 Dasa Lm330 (33cm boca)", 210000, null, null, 168000],
+    ["Plastificado", "Plastificadora / Laminadora A3 Dasa Lm330 PRO", 295000, null, null, 236000],
+    ["Plastificado", "Pouch 150 micrones plastificado en caliente (6,8 x 10 cm)", 65, null, null, 52],
+    ["Plastificado", "Pouch 150 micrones plastificado en caliente A3 (30,3, x 42,6 cm)", 880, null, null, 704],
+    ["Plastificado", "Pouch 150 micrones plastificado en caliente A4 (22,5 x 30,2 cm)", 500, null, null, 400],
+    ["Plastificado", "Pouch 150 micrones plastificado en caliente Oficio (22,5 x 36,2 cm)", 590, null, null, 472],
+    ["Contact, acetato y glitter", "Acetato Transparente de 200 mic - 10 laminas de 35 x 50 cm", 8700, null, null, 6960],
+    ["Contact, acetato y glitter", "Acetato Transparente de 200 mic - 10 laminas de 50 x 70 cm", 15300, null, null, 12240],
+    ["Contact, acetato y glitter", "Rollo de Acetato Transparente de 200 mic - 50 cm x 15 metros", 38000, null, null, 30400],
+    ["Contact, acetato y glitter", "Rollo de Acetato Transparente de 200 mic - 50 cm x 5 metros", 14100, null, null, 11280],
+    ["Contact, acetato y glitter", "Rollo tipo contact autoadhesivo color (Amarillo, Rojo, negro, verde, negro, azul)", 24400, null, null, 19520],
+    ["Contact, acetato y glitter", "Rollo tipo contact autoadhesivo simil madera (Diferentes terminaciones)", 25800, null, null, 20640],
+    ["Contact, acetato y glitter", "Rollo tipo contact autoadhesivo Transparente", 15300, null, null, 12240],
+    ["Contact, acetato y glitter", "Rollo Glitter Autoadhesivo (20 motivos surtidos disponibles)", 4200, null, null, 3360],
+    ["Vinilo para imprimir", "Vinilo autoadhesivo blanco para impresion corte de 1m largo x 1.07m ancho. 80 mic", 14700, null, null, 11760],
+    ["Vinilo para imprimir", "Vinilo autoadhesivo blanco para impresion rollo de 50m largo x 1.07m ancho. 80 mic", 668000, null, null, 534400],
+    ["Vinilo para imprimir", "Vinilo autoadhesivo transparente para impresion corte de 1m largo x 1.07m ancho. 80 mic", 12300, null, null, 9840],
+    ["Vinilo para imprimir", "Vinilo autoadhesivo transparente para impresion rollo de 50m largo x 1.07m ancho. 80 mic", 512000, null, null, 409600],
+    ["Imán", "Hoja A4 de Iman Con Adhesivo - Blister de 10 hojas", 12600, null, null, 10080],
+    ["Imán", "Hoja A4 de Iman Virgen (Sin Adhesivo) - Blister de 10 hojas", 10300, null, null, 8240],
+    ["Imán", "Iman Con Adhesivo (Corte a medida por metro lineal (0,31 x 1 mt))", 5300, null, null, 4240],
+    ["Imán", "Iman Virgen (Sin Adhesivo) (Corte a medida por metro lineal (0,31 x 1 mt))", 4300, null, null, 3440],
+    ["Imán", "Cinta imantada (ancho 9 mm, largo 1 metro)", 2500, null, null, 2000],
+    ["Imán", "Cinta imantada autoadhesiva (ancho 15 mm, largo 5 metros)", 5200, null, null, 4160],
+    ["Imán", "Rollo de Iman Con Adhesivo 0,31 x 20 mts (Cerrado, sin cortes)", 92000, null, null, 73600],
+    ["Imán", "Rollo de Iman Con adhesivo 0,61 x 5 mts", 52000, null, null, 41600],
+    ["Imán", "Rollo de Iman Con adhesivo 0,61 x 60 mts", 535000, null, null, 428000],
+    ["Imán", "Rollo de Iman Virgen (Sin Adhesivo) 0,31 x 20 mts (Cerrado, sin cortes)", 76500, null, null, 61200],
+    ["Imán", "Rollo de Iman Virgen (Sin Adhesivo) 0,61 x 5 mts", 42400, null, null, 33920],
+    ["Imán", "Rollo de Iman Virgen (Sin Adhesivo) 0,61 x 60 mts", 439000, null, null, 351200],
+    ["Tinta Epson alternativa", "Tinta Epson Premium Photo (Envase 70cc)", 4400, null, null, 3520],
+    ["Tinta Epson alternativa", "Tinta Epson Premium Photo (Envase 250cc)", 10400, null, null, 8320],
+    ["Tinta Epson alternativa", "Tinta Epson Premium Photo (Envase 100cc)", 5500, null, null, 4400],
+    ["Tinta Epson alternativa", "Tinta Epson Premium Photo (Envase 1 Litro)", 33100, null, null, 26480],
+    ["Tinta Epson alternativa", "Tinta Epson Durabrite simil (Envase 500cc)", 61500, null, null, 49200],
+    ["Tinta Epson alternativa", "Tinta Epson Durabrite simil (Envase 250cc)", 30800, null, null, 24640],
+    ["Tinta Epson alternativa", "Tinta Epson Durabrite simil (Envase 100cc)", 12600, null, null, 10080],
+    ["Tinta Epson alternativa", "Tinta Epson Durabrite simil (Envase 1 Litro)", 121000, null, null, 96800],
+    ["Tinta Epson alternativa", "Tinta Epson AQX (Envase 50cc)", 4600, null, null, 3680],
+    ["Tinta Epson alternativa", "Tinta Epson AQX (Envase 250cc)", 9400, null, null, 7520],
+    ["Tinta Epson alternativa", "Tinta Epson AQX (Envase 100cc)", 4900, null, null, 3920],
+    ["Tinta Epson alternativa", "Tinta Epson AQX (Envase 1 Litro)", 23800, null, null, 19040],
+    ["Tinta Epson alternativa", "PROMO - 6 envases de 250cc de tinta Epson premium photo", 59500, null, null, null],
+    ["Tinta Epson alternativa", "PROMO - 6 envases de 100cc de tinta Epson premium photo", 29800, null, null, 23840],
+    ["Tinta Epson alternativa", "PROMO - 4 envases de 250cc de tinta Epson premium photo", 39700, null, null, null],
+    ["Tinta Epson alternativa", "PROMO - 4 envases de 100cc de tinta Epson premium photo", 20100, null, null, 16080],
+    ["Tinta Epson original (L3250)", "Epson Tinta original en caja T5441 Black (Botella 70cc para L3120 / L3210 / L3150 / L3250)", 32300, null, null, 25840],
+    ["Tinta Epson original (L3250)", "Epson Tinta original en caja T5442 Cyan (Botella 70cc para L3120 / L3210 / L3150 / L3250)", 32300, null, null, 25840],
+    ["Tinta Epson original (L3250)", "Epson Tinta original en caja T5443 Magenta (Botella 70cc para L3120 / L3210 / L3150 / L3250)", 32300, null, null, 25840],
+    ["Tinta Epson original (L3250)", "Epson Tinta original en caja T5444 Yellow (Botella 70cc para L3120 / L3210 / L3150 / L3250)", 32300, null, null, 25840],
+    ["Tinta Epson original (L3250)", "Epson Tinta original en blister T5441 Black (Botella 70cc para L3110 / L3210 / L3150 / L3250)", 26100, null, null, 20880],
+    ["Tinta Epson original (L3250)", "Epson Tinta original en blister T5442 Cyan (Botella 70cc para L3110 / L3210 / L3150 / L3250)", 26100, null, null, 20880],
+    ["Tinta Epson original (L3250)", "Epson Tinta original en blister T5443 Magenta (Botella 70cc para L3110 / L3210 / L3150 / L3250)", 26100, null, null, 20880],
+    ["Tinta Epson original (L3250)", "Epson Tinta original en blister T5444 Yellow (Botella 70cc para L3110 / L3210 / L3150 / L3250)", 26100, null, null, 20880],
+];
+const LISTA_IMPRESIA_FECHA = '01/12/2026';
+
+// Solapas de la lista de precios: una por proveedor. Para sumar otro proveedor: agregarlo acá
+// y escribir cómo se dibuja en renderListaPrecios (las de referencia, como Impresia, van solo en el código).
+const LISTA_PROVEEDORES = [
+    { key: 'pampa',    label: 'Pampa',    desc: 'Lo que nos cobra Pampa, sin IVA, por m². Estos materiales se eligen en el pedido y con ellos la Cola de impresión calcula el costo. Para cambiar un precio, escribilo y salí del campo.' },
+    { key: 'dtf',      label: 'DTF',      desc: 'DTF, sin IVA, por metro lineal. Para cambiar el precio, escribilo y salí del campo.' },
+    { key: 'impresia', label: 'Impresia', desc: `Papeles, tinta e insumos para imprimir y cortar en el taller. Precio por unidad (resma, blister o rollo), lista al ${LISTA_IMPRESIA_FECHA}. "x Mayor" es con compras de $300.000 o más. Solo de consulta: no se elige en los pedidos.` },
+    { key: 'otros',    label: 'Otros',    desc: 'Materiales cargados a mano que no son de ninguna lista. Se eligen en el pedido igual que los de Pampa.' },
+];
+let listaProv = 'pampa';
+let listaSub = 'todas';     // subsolapa (sección) dentro del proveedor
+let listaBuscar = '';
+
+function listaSetProv(key) { listaProv = key; listaSub = 'todas'; listaBuscar = ''; renderListaPrecios(); }
+function listaSetSub(i) { listaSub = i === -1 ? 'todas' : (window._listaSecs || [])[i]; renderListaPrecios(); }
+
+// Nombre corto para el botón de la subsolapa
+const LISTA_SUB_CORTO = {
+    'Especiales (holo, dorado, glitter, reflectivo)': 'Especiales',
+    'Papel fotográfico brillante (glossy)': 'Papel glossy',
+    'Papel fotográfico matte': 'Papel matte',
+    'Papeles varios (autoadhesivos, opalina, kraft)': 'Papeles varios',
+    'Tinta Epson alternativa': 'Tinta alternativa',
+    'Tinta Epson original (L3250)': 'Tinta original',
+    'Contact, acetato y glitter': 'Contact / acetato',
+};
+
 function nombrePampa(f) { return `${f[1]} · ${f[2]}`; }
+
+// Cuántas hojas trae: "Resma de 100 hojas", "Blister de 10 hojas", "Hoja Suelta"
+function impresiaHojas(desc) {
+    if (/hoja suelta/i.test(desc)) return 1;
+    const m = desc.match(/(?:resma|blister) de (\d+) hojas/i);
+    return m ? Number(m[1]) : null;
+}
+
+function renderImpresia() {
+    const el = document.getElementById('lista-impresia-tablas');
+    if (!el) return;
+    const q = listaBuscar.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    // Con búsqueda se busca en todas las secciones; sin búsqueda, solo en la subsolapa elegida
+    const filas = LISTA_IMPRESIA.filter(f => q.length
+        ? q.every(w => (f[0] + ' ' + f[1]).toLowerCase().includes(w))
+        : (listaSub === 'todas' || f[0] === listaSub));
+    const p = v => v != null ? formatPeso(v) : '<span class="text-gray">—</span>';
+    const secciones = [...new Set(filas.map(f => f[0]))];
+    el.innerHTML = secciones.length ? secciones.map(sec => `<div class="table-wrap" style="margin-bottom:18px">
+        <div class="table-wrap-header"><h3><span class="badge badge-recibido">Impresia</span> ${esc(sec)}</h3></div>
+        <table><thead><tr><th>Producto</th><th style="text-align:right">x1</th><th style="text-align:right">+ de 6</th><th style="text-align:right">+ de 12</th><th style="text-align:right">x Mayor</th><th style="text-align:right">Por hoja</th></tr></thead>
+        <tbody>${filas.filter(f => f[0] === sec).map(f => {
+            const h = impresiaHojas(f[1]);
+            return `<tr><td>${esc(f[1])}</td>
+                <td style="text-align:right;white-space:nowrap;font-weight:600">${p(f[2])}</td>
+                <td style="text-align:right;white-space:nowrap">${p(f[3])}</td>
+                <td style="text-align:right;white-space:nowrap">${p(f[4])}</td>
+                <td style="text-align:right;white-space:nowrap">${p(f[5])}</td>
+                <td style="text-align:right;white-space:nowrap" class="text-gray">${h ? formatPeso(Math.round(f[2] / h)) : ''}</td></tr>`;
+        }).join('')}</tbody></table></div>`).join('')
+        : '<p class="text-gray" style="font-size:13px">No hay nada con esa búsqueda.</p>';
+}
 
 function renderListaPrecios() {
     const el = document.getElementById('lista-precios');
@@ -5743,22 +6028,51 @@ function renderListaPrecios() {
         <table><thead><tr><th>Material</th><th style="text-align:right">Sin IVA</th><th style="text-align:right">Con IVA</th><th></th></tr></thead>
         <tbody>${filas}</tbody></table></div>`;
 
-    let html = '';
-    const secciones = [...new Set(LISTA_PAMPA.map(f => f[0]))];
-    secciones.forEach(sec => {
-        html += tabla(`<span class="badge ${PLOTTERS.pampa.badge}">Pampa</span> ${sec}`,
-            LISTA_PAMPA.filter(f => f[0] === sec).map(f => fila(nombrePampa(f), '/m²')).join(''));
-    });
-    html += tabla(`<span class="badge ${PLOTTERS.dtf?.badge || ''}">DTF</span>`, LISTA_DTF.map(f => fila(f[1], '/m lineal')).join(''));
+    // Los nombres de Pampa y DTF se marcan como usados siempre, para que "Otros" quede igual en cualquier solapa
+    LISTA_PAMPA.forEach(f => usados.add(nombrePampa(f)));
+    LISTA_DTF.forEach(f => usados.add(f[1]));
     const otros = Object.keys(mats).filter(n => !usados.has(n));
-    if (otros.length) html += tabla('Otros materiales', otros.map(n => fila(n, '/m²')).join(''));
+    const provs = LISTA_PROVEEDORES.filter(pv => pv.key !== 'otros' || otros.length);
+    if (!provs.some(pv => pv.key === listaProv)) listaProv = 'pampa';
+    document.getElementById('lista-precios-tabs').innerHTML = provs.map(pv =>
+        `<button class="filter-btn${pv.key === listaProv ? ' active' : ''}" onclick="listaSetProv('${pv.key}')">${pv.label}${pv.key === 'otros' ? ` (${otros.length})` : ''}</button>`).join('');
+    document.getElementById('lista-precios-desc').textContent = provs.find(pv => pv.key === listaProv).desc;
+    document.getElementById('lista-btn-agregar').style.display = listaProv === 'impresia' ? 'none' : '';
+
+    // Subsolapas: las secciones del proveedor (solo si tiene más de una)
+    const secs = listaProv === 'pampa' ? [...new Set(LISTA_PAMPA.map(f => f[0]))]
+               : listaProv === 'impresia' ? [...new Set(LISTA_IMPRESIA.map(f => f[0]))] : [];
+    if (listaSub !== 'todas' && !secs.includes(listaSub)) listaSub = 'todas';
+    window._listaSecs = secs;
+    const sub = (i, label, activo) => `<button class="filter-btn${activo ? ' active' : ''}" style="font-size:12px;padding:4px 12px" onclick="listaSetSub(${i})">${esc(label)}</button>`;
+    document.getElementById('lista-precios-subtabs').innerHTML = secs.length > 1
+        ? sub(-1, 'Todas', listaSub === 'todas') + secs.map((sec, i) => sub(i, LISTA_SUB_CORTO[sec] || sec, listaSub === sec)).join('')
+        : '';
+
+    let html = '';
+    if (listaProv === 'pampa') {
+        const secciones = [...new Set(LISTA_PAMPA.map(f => f[0]))].filter(sec => listaSub === 'todas' || sec === listaSub);
+        secciones.forEach(sec => {
+            html += tabla(`<span class="badge ${PLOTTERS.pampa.badge}">Pampa</span> ${sec}`,
+                LISTA_PAMPA.filter(f => f[0] === sec).map(f => fila(nombrePampa(f), '/m²')).join(''));
+        });
+    } else if (listaProv === 'dtf') {
+        html += tabla(`<span class="badge ${PLOTTERS.dtf?.badge || ''}">DTF</span>`, LISTA_DTF.map(f => fila(f[1], '/m lineal')).join(''));
+    } else if (listaProv === 'otros') {
+        html += tabla('Otros materiales', otros.map(n => fila(n, '/m²')).join(''));
+    } else if (listaProv === 'impresia') {
+        html = `<input type="search" placeholder="Buscar (ej: autoadhesivo A4, imán, tinta)" value="${esc(listaBuscar)}"
+                    oninput="listaBuscar = this.value; renderImpresia()" style="width:100%;max-width:420px;margin-bottom:14px">
+                <div id="lista-impresia-tablas"></div>`;
+    }
 
     const faltan = LISTA_PAMPA.filter(f => mats[nombrePampa(f)] == null).length + LISTA_DTF.filter(f => mats[f[1]] == null).length;
-    document.getElementById('lista-precios-aviso').innerHTML = faltan
+    document.getElementById('lista-precios-aviso').innerHTML = faltan && (listaProv === 'pampa' || listaProv === 'dtf')
         ? `<button class="btn btn-yellow" onclick="cargarListaPampa()">Cargar lista Pampa ${LISTA_PAMPA_NOMBRE} + DTF</button>
            <span class="text-gray" style="font-size:13px;margin-left:8px">${faltan} material${faltan > 1 ? 'es' : ''} sin cargar</span>`
         : '';
     el.innerHTML = html;
+    if (listaProv === 'impresia') renderImpresia();
 }
 
 async function cargarListaPampa() {
