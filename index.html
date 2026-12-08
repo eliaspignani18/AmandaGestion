@@ -307,6 +307,10 @@
 
         tr:last-child td { border-bottom: none; }
         tr:hover td { background: var(--gray-50); cursor: pointer; }
+        /* Fila de pedido teñida con el color de su estado (--c sale de ESTADOS) + franja a la izquierda */
+        tr.fila-estado td { background: color-mix(in srgb, var(--c) 13%, transparent); }
+        tr.fila-estado td:first-child { box-shadow: inset 4px 0 0 var(--c); }
+        tr.fila-estado:hover td { background: color-mix(in srgb, var(--c) 22%, transparent); }
 
         /* BADGES */
         .badge {
@@ -3010,7 +3014,7 @@ function buildTable(pedidos, hidePrices = false) {
             </thead>
             <tbody>
                 ${pedidos.map(p => `
-                    <tr class="${p.estado === 'entregado' ? 'row-entregado' : ''}">
+                    <tr class="fila-estado ${p.estado === 'entregado' ? 'row-entregado' : ''}" style="--c:${(ESTADOS.find(e => e.key === p.estado) || {}).color || 'transparent'}">
                         <td>
                             <div class="text-bold" style="display:flex;align-items:center;gap:6px">${campanitaAlerta(p)}${esc(p.cliente_nombre)}</div>
                             ${p.cliente_whatsapp ? `<div class="text-gray" style="font-size:12px">${esc(p.cliente_whatsapp)}</div>` : ''}
