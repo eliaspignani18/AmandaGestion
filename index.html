@@ -3197,11 +3197,23 @@ function resetForm() {
     document.getElementById('cobrado-por-group').style.display = 'none';
 }
 
+const MATERIALES_RECIENTES = 5; // cuántos "últimos usados" se muestran arriba en el selector de material
+
 function llenarSelectMaterial(sel) {
     const tipos = Object.keys(tarifaConfig.materiales || {});
     if (sel && !tipos.includes(sel)) tipos.push(sel);
+    // Los últimos materiales usados (de los pedidos más nuevos) van arriba de todo
+    const recientes = [];
+    for (const p of allPedidos) {
+        if (p.material_tipo && tipos.includes(p.material_tipo) && !recientes.includes(p.material_tipo)) recientes.push(p.material_tipo);
+        if (recientes.length >= MATERIALES_RECIENTES) break;
+    }
+    const opt = t => `<option value="${esc(t)}"${t === sel ? ' selected' : ''}>${esc(t)}</option>`;
+    const resto = tipos.filter(t => !recientes.includes(t));
     document.getElementById('f-material').innerHTML = ['<option value="">— sin material</option>',
-        ...tipos.map(t => `<option value="${esc(t)}"${t === sel ? ' selected' : ''}>${esc(t)}</option>`)].join('');
+        ...(recientes.length
+            ? [`<optgroup label="Últimos usados">${recientes.map(opt).join('')}</optgroup>`, `<optgroup label="Todos">${resto.map(opt).join('')}</optgroup>`]
+            : tipos.map(opt))].join('');
 }
 
 function calcularArea() {
