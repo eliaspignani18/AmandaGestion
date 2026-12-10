@@ -796,6 +796,34 @@
         .cotiz-pack-col-title { font-size: 28px; margin: 0 0 20px 0; }
         .cotiz-pack-right { position: sticky; top: 32px; }
         .cotiz-pack-right .cotiz-section { max-width: 100%; }
+        /* 10/12/2026: el Pack no se usa → oculto (el código sigue, por si vuelve). El cotizador ocupa todo el ancho
+           y las secciones van en 2 columnas para no scrollear tanto. */
+        #view-cotizador .cotiz-pack-grid { display: block; }
+        #view-cotizador .cotiz-pack-right { display: none; }
+        .cotiz-secciones { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+        .cotiz-col > .cotiz-section { max-width: none; }
+        @media (max-width: 1250px) { .cotiz-secciones { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+        #view-cotizador { padding-bottom: 80px; }
+        #cotiz-titulo-wrap { max-width: none !important; }
+        /* Adentro de cada sección: sin sombra ni borde grueso (antes eran cajas dentro de cajas) */
+        #view-cotizador .cotiz-section .card,
+        #view-cotizador .cotiz-section .form-card { box-shadow: none; border: 1px solid var(--gray-300); }
+        #view-cotizador .cotiz-section .form-card { padding: 18px; margin-bottom: 0 !important; }
+        #view-cotizador .cotiz-section-title { margin-bottom: 14px; padding-bottom: 10px; }
+        /* Costos y multiplicador: una fila de chips chicos en vez de tarjetas grandes */
+        #view-cotizador .c-params-grid { display: flex !important; flex-wrap: wrap; gap: 8px !important; margin-bottom: 14px !important; }
+        #view-cotizador .c-params-grid .card { padding: 5px 12px; display: flex; align-items: center; gap: 8px; border-radius: 999px; background: var(--gray-100); }
+        #view-cotizador .c-params-grid .card-label { margin: 0; font-size: 11px; white-space: nowrap; }
+        #view-cotizador .c-params-grid .card > div:not(.card-label) { margin-top: 0 !important; gap: 2px !important; }
+        #view-cotizador .c-params-grid .card span { font-size: 13px !important; }
+        #view-cotizador .c-params-grid .card input { font-size: 14px !important; width: 72px !important; padding: 0 !important; }
+        #view-cotizador .c-params-grid .card input[id$="multiplicador"] { width: 40px !important; }
+        /* Barra fija con el total, para no tener que bajar hasta la cotización */
+        .cf-barra { position: fixed; left: 220px; right: 0; bottom: 0; z-index: 50; display: none; align-items: center; gap: 16px;
+            padding: 12px 40px; background: var(--white); border-top: 2px solid var(--line); box-shadow: 0 -4px 16px rgba(0,0,0,.18); }
+        .cf-barra-info { font-size: 14px; color: var(--gray-500); }
+        .cf-barra-total { font-size: 20px; font-weight: 700; color: #16a34a; margin-right: auto; }
+        @media (max-width: 768px) { .cf-barra { left: 0; padding: 10px 16px; } }
         /* Tabla del Pack: sin el relleno grande de las tablas comunes, así entra en la columna */
         .cotiz-pack-right table th { padding: 0 4px 8px; background: none; border-bottom: 1px solid var(--gray-300); }
         .cotiz-pack-right table td { border-bottom: 1px solid var(--gray-200); }
@@ -964,89 +992,19 @@
         html[data-theme="dark"] .st-price-off      { background: rgba(34,197,94,.2); color: #86efac; }
         html[data-theme="dark"] .badge-sofi        { background: rgba(236,72,153,.2); color: #f9a8d4; }
         html[data-theme="dark"] .tarea-vence.vencida { background: rgba(239,68,68,.2); color: #fca5a5; }
-
-        /* ===== MODOS SUAVES (03/12/2026) =====
-           Para usar muchas horas: sin blanco ni negro puros, sin puntitos ni brillos,
-           bordes y sombras grises finos y colores de estado más apagados.
-           Se activan con data-suave en <html> encima del claro o del oscuro. */
-        html[data-suave] {
-            --shadow-stamp: 0 1px 3px rgba(0,0,0,.10);
-            --shadow-stamp-hover: 0 2px 6px rgba(0,0,0,.14);
-            --shadow-stamp-press: 0 1px 2px rgba(0,0,0,.10);
-        }
-        html[data-suave] body { background-image: none !important; }
-        html[data-suave] .view-header h2,
-        html[data-suave] .login-card h1,
-        html[data-suave] .cotiz-pack-col-title { text-shadow: none !important; }
-        html[data-suave] .view-header h2,
-        html[data-suave] .login-card h1,
-        html[data-suave] .cotiz-pack-col-title { -webkit-text-stroke: 0; }
-        html[data-suave][data-theme="light"] .view-header h2,
-        html[data-suave][data-theme="light"] .login-card h1,
-        html[data-suave][data-theme="light"] .cotiz-pack-col-title { color: #4a4741; }
-        html[data-suave] .sidebar { box-shadow: none !important; }
-        html[data-suave] .brand-logo { filter: none !important; }
-        html[data-suave] .badge,
-        html[data-suave] [class*="badge-"] { filter: saturate(.6); }
-        html[data-suave] .modal { box-shadow: 0 10px 30px rgba(0,0,0,.25) !important; }
-
-        /* Suave claro: papel apagado */
-        html[data-suave][data-theme="light"] {
-            --black: #3a3833;
-            --line: #cfc8bb;
-            --on-yellow: #3f3820;
-            --white: #f2efe8;
-            --gray-50: #efece4;
-            --gray-100: #e9e5dc;
-            --gray-200: #dcd6cb;
-            --gray-300: #c9c2b4;
-            --gray-400: #a8a297;
-            --gray-500: #77726a;
-            --gray-600: #625e57;
-            --gray-700: #4a4741;
-            --cream: #e9e5dc;
-            --cream-200: #e1dcd1;
-            --cream-300: #d8d1c3;
-            --yellow: #e6d79a;
-            --yellow-dark: #d9c77f;
-        }
-        html[data-suave][data-theme="light"] body { background-color: #e9e5dc; }
-
-        /* Suave oscuro: gris pizarra */
-        html[data-suave][data-theme="dark"] {
-            --black: #d9d6cf;
-            --line: #4a4e55;
-            --white: #3b3f45;
-            --gray-50: #373a40;
-            --gray-100: #3f434a;
-            --gray-200: #4a4e55;
-            --gray-300: #5a5f67;
-            --gray-400: #7c8088;
-            --gray-500: #9c9890;
-            --gray-600: #b5b1a9;
-            --gray-700: #c9c5bd;
-            --cream: #33363b;
-            --cream-200: #3f434a;
-            --cream-300: #4a4e55;
-            --yellow: #cfc287;
-            --yellow-dark: #c2b575;
-            --lila: #b9a6cc;
-        }
-        html[data-suave][data-theme="dark"] body { background-color: #33363b; }
-        html[data-suave][data-theme="dark"] tr.row-entregado { background: #363a3f; }
-        html[data-suave][data-theme="dark"] input:focus,
-        html[data-suave][data-theme="dark"] select:focus,
-        html[data-suave][data-theme="dark"] textarea:focus { box-shadow: 0 0 0 3px rgba(185,166,204,.25); }
     </style>
     <script>
-        // Modos: light (claro), dark (oscuro), suave (claro apagado), suave-osc (gris pizarra). Oscuro por defecto.
-        const TEMAS = ['light', 'suave', 'dark', 'suave-osc'];
-        const TEMA_NOMBRE = { light: 'Claro', suave: 'Suave claro', dark: 'Oscuro', 'suave-osc': 'Suave oscuro' };
+        // Modos: light (claro) y dark (oscuro, por defecto). Los modos suaves se sacaron el 10/12/2026:
+        // si alguien los tenía guardados, pasa al claro u oscuro que corresponde.
+        const TEMAS = ['light', 'dark'];
+        const TEMA_NOMBRE = { light: 'Claro', dark: 'Oscuro' };
         function aplicarTema(t) {
+            if (t === 'suave') t = 'light';
+            if (t === 'suave-osc') t = 'dark';
             if (!TEMAS.includes(t)) t = 'dark';
             const h = document.documentElement;
-            h.dataset.theme = (t === 'light' || t === 'suave') ? 'light' : 'dark';
-            if (t === 'suave' || t === 'suave-osc') h.dataset.suave = '1'; else delete h.dataset.suave;
+            h.dataset.theme = t;
+            delete h.dataset.suave;
             h.dataset.tema = t;
             const lbl = document.getElementById('tema-label');
             if (lbl) lbl.textContent = 'Modo: ' + TEMA_NOMBRE[t];
@@ -1196,7 +1154,7 @@
             <button class="nav-btn" data-view="tareas" onclick="showView('tareas')"><i data-lucide="check-square"></i> Tareas</button>
             <button class="nav-btn" data-view="tarifa" onclick="showView('tarifa')"><i data-lucide="settings"></i> Ajustes</button>
         </nav>
-        <button class="logout-btn theme-toggle" onclick="toggleTema()" title="Cambiar entre Claro, Suave claro, Oscuro y Suave oscuro"><i data-lucide="palette"></i> <span id="tema-label">Modo</span></button>
+        <button class="logout-btn theme-toggle" onclick="toggleTema()" title="Cambiar entre Claro y Oscuro"><i data-lucide="palette"></i> <span id="tema-label">Modo</span></button>
         <button class="logout-btn" onclick="logout()">Cerrar sesión</button>
     </div>
 
@@ -1712,11 +1670,87 @@
             <div>
             <h2 class="cotiz-pack-col-title">Cotizador</h2>
 
-            <div style="max-width:900px;margin-bottom:8px">
+            <div id="cotiz-titulo-wrap" style="max-width:900px;margin-bottom:14px">
                 <div class="form-group" style="margin:0">
                     <label style="font-size:12px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em">Cliente / título de la cotización</label>
                     <input type="text" id="cotiz-titulo" placeholder="Ej: Pescadería Altamar" style="margin-top:6px" oninput="renderCotizFinal()">
                 </div>
+            </div>
+
+            <!-- Secciones en 2 columnas -->
+            <div class="cotiz-secciones">
+
+            <!-- Columna izquierda: lo que se imprime en Pampa o en casa -->
+            <div class="cotiz-col">
+
+            <!-- Sección: Stickers -->
+            <div class="cotiz-section">
+                <h3 class="cotiz-section-title"><i data-lucide="tag" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"></i>Stickers</h3>
+
+                <div class="form-card" style="margin-bottom:24px">
+                    <div class="st-sizes" id="st-materiales">
+                        <button class="st-size-btn st-size-btn--active" data-material="blanco" onclick="stSelectMaterial(this)">
+                            <span class="st-size-name">Vinilo blanco</span>
+                            <span class="st-size-dim">UV + corte profundo</span>
+                        </button>
+                        <button class="st-size-btn" data-material="holografico" onclick="stSelectMaterial(this)">
+                            <span class="st-size-name">Vinilo holográfico</span>
+                            <span class="st-size-dim">Tornasolado + corte profundo</span>
+                        </button>
+                        <button class="st-size-btn" data-material="laca" onclick="stSelectMaterial(this)">
+                            <span class="st-size-name">Laca sectorizada</span>
+                            <span class="st-size-dim">UV + laca en partes + corte profundo</span>
+                        </button>
+                    </div>
+
+                    <div class="st-sizes">
+                        <button class="st-size-btn" data-size="Mini (3×3 cm)" onclick="stSelectSize(this)">
+                            <span class="st-size-name">Mini</span>
+                            <span class="st-size-dim">3 × 3 cm</span>
+                        </button>
+                        <button class="st-size-btn st-size-btn--active" data-size="Chico (5×5 cm)" onclick="stSelectSize(this)">
+                            <span class="st-size-name">Chico</span>
+                            <span class="st-size-dim">5 × 5 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="Mediano (10×10 cm)" onclick="stSelectSize(this)">
+                            <span class="st-size-name">Mediano</span>
+                            <span class="st-size-dim">10 × 10 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="Grande (15×15 cm)" onclick="stSelectSize(this)">
+                            <span class="st-size-name">Grande</span>
+                            <span class="st-size-dim">15 × 15 cm</span>
+                        </button>
+                    </div>
+
+                    <div class="st-presets">
+                        <button class="st-preset st-preset--active" data-qty="10" onclick="stSetPreset(this)">10</button>
+                        <button class="st-preset" data-qty="20" onclick="stSetPreset(this)">20</button>
+                        <button class="st-preset" data-qty="50" onclick="stSetPreset(this)">50</button>
+                        <button class="st-preset" data-qty="100" onclick="stSetPreset(this)">100</button>
+                        <button class="st-preset" data-qty="200" onclick="stSetPreset(this)">200</button>
+                        <button class="st-preset" data-qty="500" onclick="stSetPreset(this)">500</button>
+                    </div>
+
+                    <div class="st-row">
+                        <div class="st-qty-control">
+                            <button type="button" onclick="stQtyAdj(-1)">−</button>
+                            <input type="number" id="st-qty" value="10" min="1" oninput="stQtyInput()">
+                            <button type="button" onclick="stQtyAdj(1)">+</button>
+                        </div>
+                        <div style="display:flex;flex-direction:column;gap:4px">
+                            <div class="st-price-display">
+                                <span class="st-price-off" id="st-off" style="display:none"></span>
+                                <span class="st-price-list" id="st-list" style="display:none"></span>
+                                <span class="st-price-val" id="st-price">$2.100</span>
+                                <span class="st-price-unit">en total</span>
+                            </div>
+                            <span class="st-bolsa-hint" id="st-bolsa-hint" style="display:none"></span>
+                            <span class="st-bolsa-hint" id="st-costo-hint"></span>
+                        </div>
+                        <button class="btn btn-yellow" onclick="stAgregar()">＋ Agregar</button>
+                    </div>
+                </div>
+
             </div>
 
             <!-- Sección: Vinilo -->
@@ -1734,7 +1768,7 @@
                         </div>
                     </div>
                     <div class="card">
-                        <div class="card-label">Multiplicador de venta</div>
+                        <div class="card-label">Multiplicador</div>
                         <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
                             <input type="number" id="c-multiplicador" value="3" step="0.1" min="1"
                                 oninput="cotizarPreview()"
@@ -1788,274 +1822,6 @@
 
             </div>
 
-            <!-- Sección: Stickers -->
-            <div class="cotiz-section">
-                <h3 class="cotiz-section-title"><i data-lucide="tag" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"></i>Stickers</h3>
-
-                <div class="form-card" style="margin-bottom:24px">
-                    <div class="st-sizes" id="st-materiales">
-                        <button class="st-size-btn st-size-btn--active" data-material="blanco" onclick="stSelectMaterial(this)">
-                            <span class="st-size-name">Vinilo blanco</span>
-                            <span class="st-size-dim">UV + corte profundo</span>
-                        </button>
-                        <button class="st-size-btn" data-material="holografico" onclick="stSelectMaterial(this)">
-                            <span class="st-size-name">Vinilo holográfico</span>
-                            <span class="st-size-dim">Tornasolado + corte profundo</span>
-                        </button>
-                    </div>
-
-                    <div class="st-sizes">
-                        <button class="st-size-btn" data-size="Mini (3×3 cm)" onclick="stSelectSize(this)">
-                            <span class="st-size-name">Mini</span>
-                            <span class="st-size-dim">3 × 3 cm</span>
-                        </button>
-                        <button class="st-size-btn st-size-btn--active" data-size="Chico (5×5 cm)" onclick="stSelectSize(this)">
-                            <span class="st-size-name">Chico</span>
-                            <span class="st-size-dim">5 × 5 cm</span>
-                        </button>
-                        <button class="st-size-btn" data-size="Mediano (10×10 cm)" onclick="stSelectSize(this)">
-                            <span class="st-size-name">Mediano</span>
-                            <span class="st-size-dim">10 × 10 cm</span>
-                        </button>
-                        <button class="st-size-btn" data-size="Grande (15×15 cm)" onclick="stSelectSize(this)">
-                            <span class="st-size-name">Grande</span>
-                            <span class="st-size-dim">15 × 15 cm</span>
-                        </button>
-                    </div>
-
-                    <div class="st-presets">
-                        <button class="st-preset st-preset--active" data-qty="10" onclick="stSetPreset(this)">10</button>
-                        <button class="st-preset" data-qty="20" onclick="stSetPreset(this)">20</button>
-                        <button class="st-preset" data-qty="50" onclick="stSetPreset(this)">50</button>
-                        <button class="st-preset" data-qty="100" onclick="stSetPreset(this)">100</button>
-                        <button class="st-preset" data-qty="200" onclick="stSetPreset(this)">200</button>
-                        <button class="st-preset" data-qty="500" onclick="stSetPreset(this)">500</button>
-                    </div>
-
-                    <div class="st-row">
-                        <div class="st-qty-control">
-                            <button type="button" onclick="stQtyAdj(-1)">−</button>
-                            <input type="number" id="st-qty" value="10" min="1" oninput="stQtyInput()">
-                            <button type="button" onclick="stQtyAdj(1)">+</button>
-                        </div>
-                        <div style="display:flex;flex-direction:column;gap:4px">
-                            <div class="st-price-display">
-                                <span class="st-price-off" id="st-off" style="display:none"></span>
-                                <span class="st-price-list" id="st-list" style="display:none"></span>
-                                <span class="st-price-val" id="st-price">$2.100</span>
-                                <span class="st-price-unit">en total</span>
-                            </div>
-                            <span class="st-bolsa-hint" id="st-bolsa-hint" style="display:none"></span>
-                        </div>
-                        <button class="btn btn-yellow" onclick="stAgregar()">＋ Agregar</button>
-                    </div>
-                </div>
-
-            </div>
-
-            <!-- Sección: Stickers DTF -->
-            <div class="cotiz-section">
-                <h3 class="cotiz-section-title"><i data-lucide="sparkles" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"></i>Stickers DTF</h3>
-
-                <div class="form-card" style="margin-bottom:24px">
-                    <div class="st-sizes">
-                        <button class="st-size-btn st-size-btn--active" data-size="Mini DTF (3×3 cm)" onclick="dtfSelectSize(this)">
-                            <span class="st-size-name">Mini</span>
-                            <span class="st-size-dim">3 × 3 cm</span>
-                        </button>
-                        <button class="st-size-btn" data-size="Chico DTF (5×5 cm)" onclick="dtfSelectSize(this)">
-                            <span class="st-size-name">Chico</span>
-                            <span class="st-size-dim">5 × 5 cm</span>
-                        </button>
-                        <button class="st-size-btn" data-size="Mediano DTF (10×10 cm)" onclick="dtfSelectSize(this)">
-                            <span class="st-size-name">Mediano</span>
-                            <span class="st-size-dim">10 × 10 cm</span>
-                        </button>
-                    </div>
-
-                    <div class="st-presets">
-                        <button class="st-preset dtf-preset dtf-preset--active" data-qty="10" onclick="dtfSetPreset(this)">10</button>
-                        <button class="st-preset dtf-preset" data-qty="20" onclick="dtfSetPreset(this)">20</button>
-                        <button class="st-preset dtf-preset" data-qty="50" onclick="dtfSetPreset(this)">50</button>
-                        <button class="st-preset dtf-preset" data-qty="100" onclick="dtfSetPreset(this)">100</button>
-                        <button class="st-preset dtf-preset" data-qty="200" onclick="dtfSetPreset(this)">200</button>
-                    </div>
-
-                    <div class="st-row">
-                        <div class="st-qty-control">
-                            <button type="button" onclick="dtfQtyAdj(-1)">−</button>
-                            <input type="number" id="dtf-qty" value="10" min="1" oninput="dtfQtyInput()">
-                            <button type="button" onclick="dtfQtyAdj(1)">+</button>
-                        </div>
-                        <div class="st-price-display">
-                            <span class="st-price-val" id="dtf-price">$1.100</span>
-                            <span class="st-price-unit">en total</span>
-                        </div>
-                        <button class="btn btn-yellow" onclick="dtfAgregar()">＋ Agregar</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sección: Vinilo DTF -->
-            <div class="cotiz-section">
-                <h3 class="cotiz-section-title"><i data-lucide="zap" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"></i>Vinilo DTF</h3>
-
-                <div class="c-params-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px">
-                    <div class="card">
-                        <div class="card-label">Costo por metro lineal (58 cm de ancho)</div>
-                        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-                            <span style="font-size:18px;font-weight:700">$</span>
-                            <input type="number" id="uv-costo-metro" value="18000" step="500" min="0"
-                                oninput="cotizarUVPreview()"
-                                style="font-size:20px;font-weight:700;border:none;outline:none;width:100%;background:transparent;font-family:inherit">
-                        </div>
-                    </div>
-                    <div class="card">
-                        <div class="card-label">Multiplicador de venta</div>
-                        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-                            <input type="number" id="uv-multiplicador" value="2.5" step="0.1" min="1"
-                                oninput="cotizarUVPreview()"
-                                style="font-size:20px;font-weight:700;border:none;outline:none;width:80px;background:transparent;font-family:inherit">
-                            <span style="font-size:14px;color:var(--gray-500)">× costo</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-card" style="margin-bottom:24px">
-                    <div style="margin-bottom:16px;padding:10px 14px;background:var(--gray-100);border-radius:8px;font-size:13px;color:var(--gray-500)">
-                        <i data-lucide="info" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"></i>DTF UV de Once Again · ancho de impresión <strong>58 cm</strong> · precio sin IVA (10/12/2026). Acomoda las piezas en filas con 1 cm de separación y las gira si entran más.
-                    </div>
-                    <div class="form-grid">
-                        <div class="form-group">
-                            <label>Ancho (cm)</label>
-                            <input type="number" id="uv-ancho" placeholder="20" step="1" min="1" oninput="cotizarUVPreview()">
-                        </div>
-                        <div class="form-group">
-                            <label>Alto (cm)</label>
-                            <input type="number" id="uv-alto" placeholder="10" step="1" min="1" oninput="cotizarUVPreview()">
-                        </div>
-                        <div class="form-group">
-                            <label>Cantidad</label>
-                            <input type="number" id="uv-cantidad" value="1" step="1" min="1" oninput="cotizarUVPreview()">
-                        </div>
-                    </div>
-
-                    <div id="uv-preview" style="display:none;margin-top:20px;padding:16px;background:var(--gray-100);border-radius:10px;border:1px solid var(--gray-200)">
-                        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
-                            <div>
-                                <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Largo en el rollo</div>
-                                <div id="uv-prev-area" style="font-size:16px;font-weight:700"></div>
-                            </div>
-                            <div>
-                                <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Costo</div>
-                                <div id="uv-prev-costo" style="font-size:16px;font-weight:700;color:#ea580c"></div>
-                            </div>
-                            <div>
-                                <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Precio venta</div>
-                                <div id="uv-prev-venta" style="font-size:16px;font-weight:700;color:#16a34a"></div>
-                            </div>
-                            <div>
-                                <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Ganancia</div>
-                                <div id="uv-prev-ganancia" style="font-size:16px;font-weight:700"></div>
-                            </div>
-                        </div>
-                        <div id="uv-prev-detalle" style="margin-top:10px;font-size:12px;color:var(--gray-500)"></div>
-                    </div>
-
-                    <div class="form-actions">
-                        <button class="btn btn-yellow" onclick="agregarUV()">＋ Agregar al pedido</button>
-                        <button class="btn btn-ghost" onclick="limpiarUVForm()">Limpiar</button>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Sección: DTF textil -->
-            <div class="cotiz-section">
-                <h3 class="cotiz-section-title"><i data-lucide="shirt" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"></i>DTF textil</h3>
-
-                <div class="c-params-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px">
-                    <div class="card">
-                        <div class="card-label">Costo por metro lineal (58 cm de ancho)</div>
-                        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-                            <span style="font-size:18px;font-weight:700">$</span>
-                            <input type="number" id="tx-costo-metro" value="10000" step="500" min="0"
-                                oninput="txUpdateDisplay()"
-                                style="font-size:20px;font-weight:700;border:none;outline:none;width:100%;background:transparent;font-family:inherit">
-                        </div>
-                    </div>
-                    <div class="card">
-                        <div class="card-label">Multiplicador de venta</div>
-                        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
-                            <input type="number" id="tx-multiplicador" value="3" step="0.1" min="1"
-                                oninput="txUpdateDisplay()"
-                                style="font-size:20px;font-weight:700;border:none;outline:none;width:80px;background:transparent;font-family:inherit">
-                            <span style="font-size:14px;color:var(--gray-500)">× costo</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-card" style="margin-bottom:24px">
-                    <div class="st-sizes">
-                        <button class="st-size-btn st-size-btn--active" data-nombre="Logo de pecho" data-ancho="8" data-alto="8" onclick="txSelectSize(this)">
-                            <span class="st-size-name">Logo de pecho</span>
-                            <span class="st-size-dim">8 × 8 cm</span>
-                        </button>
-                        <button class="st-size-btn" data-nombre="Mediano" data-ancho="15" data-alto="20" onclick="txSelectSize(this)">
-                            <span class="st-size-name">Mediano</span>
-                            <span class="st-size-dim">15 × 20 cm</span>
-                        </button>
-                        <button class="st-size-btn" data-nombre="A4" data-ancho="21" data-alto="30" onclick="txSelectSize(this)">
-                            <span class="st-size-name">A4</span>
-                            <span class="st-size-dim">21 × 30 cm</span>
-                        </button>
-                        <button class="st-size-btn" data-nombre="Espalda" data-ancho="28" data-alto="40" onclick="txSelectSize(this)">
-                            <span class="st-size-name">Espalda</span>
-                            <span class="st-size-dim">28 × 40 cm</span>
-                        </button>
-                        <button class="st-size-btn" data-nombre="" data-ancho="" data-alto="" onclick="txSelectSize(this)">
-                            <span class="st-size-name">Otra medida</span>
-                            <span class="st-size-dim">a elección</span>
-                        </button>
-                    </div>
-
-                    <div id="tx-otra-medida" class="form-grid" style="display:none;margin-bottom:16px">
-                        <div class="form-group">
-                            <label>Ancho del diseño (cm)</label>
-                            <input type="number" id="tx-ancho" placeholder="25" step="0.5" min="1" oninput="txUpdateDisplay()">
-                        </div>
-                        <div class="form-group">
-                            <label>Alto del diseño (cm)</label>
-                            <input type="number" id="tx-alto" placeholder="30" step="0.5" min="1" oninput="txUpdateDisplay()">
-                        </div>
-                    </div>
-
-                    <div class="st-presets">
-                        <button class="st-preset tx-preset st-preset--active" data-qty="1" onclick="txSetPreset(this)">1</button>
-                        <button class="st-preset tx-preset" data-qty="5" onclick="txSetPreset(this)">5</button>
-                        <button class="st-preset tx-preset" data-qty="10" onclick="txSetPreset(this)">10</button>
-                        <button class="st-preset tx-preset" data-qty="20" onclick="txSetPreset(this)">20</button>
-                        <button class="st-preset tx-preset" data-qty="50" onclick="txSetPreset(this)">50</button>
-                    </div>
-
-                    <div class="st-row">
-                        <div class="st-qty-control">
-                            <button type="button" onclick="txQtyAdj(-1)">−</button>
-                            <input type="number" id="tx-cantidad" value="1" min="1" oninput="txQtyInput()">
-                            <button type="button" onclick="txQtyAdj(1)">+</button>
-                        </div>
-                        <div class="st-price-display">
-                            <span class="st-price-val" id="tx-price">—</span>
-                            <span class="st-price-unit">en total</span>
-                        </div>
-                        <button class="btn btn-yellow" onclick="agregarTX()">＋ Agregar</button>
-                    </div>
-                    <div id="tx-detalle" style="margin-top:12px;font-size:12px;color:var(--gray-500)"></div>
-                    <div style="margin-top:6px;font-size:12px;color:var(--gray-500)">
-                        <i data-lucide="info" style="width:12px;height:12px;vertical-align:-2px;margin-right:4px"></i>Once Again · rollo de 58 cm · sin IVA (10/12/2026). Precio del transfer solo, sin planchado.
-                    </div>
-                </div>
-            </div>
-
             <!-- Sección: Tarjetas -->
             <div class="cotiz-section">
                 <h3 class="cotiz-section-title"><i data-lucide="credit-card" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"></i>Tarjetas</h3>
@@ -2080,7 +1846,7 @@
                         </div>
                     </div>
                     <div class="card">
-                        <div class="card-label">Multiplicador de venta</div>
+                        <div class="card-label">Multiplicador</div>
                         <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
                             <input type="number" id="tj-multiplicador" value="4" step="0.5" min="1"
                                 oninput="renderTarjetasTabla()"
@@ -2173,6 +1939,227 @@
                         <tbody id="fo-tabla-body"></tbody>
                     </table>
                 </div>
+            </div>
+
+            </div>
+
+            <!-- Columna derecha: DTF (Once Again) -->
+            <div class="cotiz-col">
+
+            <!-- Sección: Stickers DTF -->
+            <div class="cotiz-section">
+                <h3 class="cotiz-section-title"><i data-lucide="sparkles" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"></i>Stickers DTF</h3>
+
+                <div class="form-card" style="margin-bottom:24px">
+                    <div class="st-sizes">
+                        <button class="st-size-btn st-size-btn--active" data-size="Mini DTF (3×3 cm)" onclick="dtfSelectSize(this)">
+                            <span class="st-size-name">Mini</span>
+                            <span class="st-size-dim">3 × 3 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="Chico DTF (5×5 cm)" onclick="dtfSelectSize(this)">
+                            <span class="st-size-name">Chico</span>
+                            <span class="st-size-dim">5 × 5 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="Mediano DTF (10×10 cm)" onclick="dtfSelectSize(this)">
+                            <span class="st-size-name">Mediano</span>
+                            <span class="st-size-dim">10 × 10 cm</span>
+                        </button>
+                    </div>
+
+                    <div class="st-presets">
+                        <button class="st-preset dtf-preset dtf-preset--active" data-qty="10" onclick="dtfSetPreset(this)">10</button>
+                        <button class="st-preset dtf-preset" data-qty="20" onclick="dtfSetPreset(this)">20</button>
+                        <button class="st-preset dtf-preset" data-qty="50" onclick="dtfSetPreset(this)">50</button>
+                        <button class="st-preset dtf-preset" data-qty="100" onclick="dtfSetPreset(this)">100</button>
+                        <button class="st-preset dtf-preset" data-qty="200" onclick="dtfSetPreset(this)">200</button>
+                    </div>
+
+                    <div class="st-row">
+                        <div class="st-qty-control">
+                            <button type="button" onclick="dtfQtyAdj(-1)">−</button>
+                            <input type="number" id="dtf-qty" value="10" min="1" oninput="dtfQtyInput()">
+                            <button type="button" onclick="dtfQtyAdj(1)">+</button>
+                        </div>
+                        <div class="st-price-display">
+                            <span class="st-price-val" id="dtf-price">$1.100</span>
+                            <span class="st-price-unit">en total</span>
+                        </div>
+                        <button class="btn btn-yellow" onclick="dtfAgregar()">＋ Agregar</button>
+                    </div>
+                    <div class="st-bolsa-hint" id="dtf-costo-hint" style="margin-top:10px"></div>
+                </div>
+            </div>
+
+            <!-- Sección: Vinilo DTF -->
+            <div class="cotiz-section">
+                <h3 class="cotiz-section-title"><i data-lucide="zap" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"></i>Vinilo DTF</h3>
+
+                <div class="c-params-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px">
+                    <div class="card">
+                        <div class="card-label">Costo por metro (58 cm)</div>
+                        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+                            <span style="font-size:18px;font-weight:700">$</span>
+                            <input type="number" id="uv-costo-metro" value="18000" step="500" min="0"
+                                oninput="cotizarUVPreview()"
+                                style="font-size:20px;font-weight:700;border:none;outline:none;width:100%;background:transparent;font-family:inherit">
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-label">Multiplicador</div>
+                        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+                            <input type="number" id="uv-multiplicador" value="2.5" step="0.1" min="1"
+                                oninput="cotizarUVPreview()"
+                                style="font-size:20px;font-weight:700;border:none;outline:none;width:80px;background:transparent;font-family:inherit">
+                            <span style="font-size:14px;color:var(--gray-500)">× costo</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-card" style="margin-bottom:24px">
+                    <div style="margin-bottom:16px;padding:10px 14px;background:var(--gray-100);border-radius:8px;font-size:13px;color:var(--gray-500)">
+                        <i data-lucide="info" style="width:13px;height:13px;vertical-align:-2px;margin-right:4px"></i>DTF UV de Once Again · ancho de impresión <strong>58 cm</strong> · precio sin IVA (10/12/2026). Acomoda las piezas en filas con 1 cm de separación y las gira si entran más.
+                    </div>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label>Ancho (cm)</label>
+                            <input type="number" id="uv-ancho" placeholder="20" step="1" min="1" oninput="cotizarUVPreview()">
+                        </div>
+                        <div class="form-group">
+                            <label>Alto (cm)</label>
+                            <input type="number" id="uv-alto" placeholder="10" step="1" min="1" oninput="cotizarUVPreview()">
+                        </div>
+                        <div class="form-group">
+                            <label>Cantidad</label>
+                            <input type="number" id="uv-cantidad" value="1" step="1" min="1" oninput="cotizarUVPreview()">
+                        </div>
+                    </div>
+
+                    <div id="uv-preview" style="display:none;margin-top:20px;padding:16px;background:var(--gray-100);border-radius:10px;border:1px solid var(--gray-200)">
+                        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px">
+                            <div>
+                                <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Largo en el rollo</div>
+                                <div id="uv-prev-area" style="font-size:16px;font-weight:700"></div>
+                            </div>
+                            <div>
+                                <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Costo</div>
+                                <div id="uv-prev-costo" style="font-size:16px;font-weight:700;color:#ea580c"></div>
+                            </div>
+                            <div>
+                                <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Precio venta</div>
+                                <div id="uv-prev-venta" style="font-size:16px;font-weight:700;color:#16a34a"></div>
+                            </div>
+                            <div>
+                                <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Ganancia</div>
+                                <div id="uv-prev-ganancia" style="font-size:16px;font-weight:700"></div>
+                            </div>
+                        </div>
+                        <div id="uv-prev-detalle" style="margin-top:10px;font-size:12px;color:var(--gray-500)"></div>
+                    </div>
+
+                    <div class="form-actions">
+                        <button class="btn btn-yellow" onclick="agregarUV()">＋ Agregar al pedido</button>
+                        <button class="btn btn-ghost" onclick="limpiarUVForm()">Limpiar</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Sección: DTF textil -->
+            <div class="cotiz-section">
+                <h3 class="cotiz-section-title"><i data-lucide="shirt" style="width:16px;height:16px;vertical-align:-2px;margin-right:6px"></i>DTF textil</h3>
+
+                <div class="c-params-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:24px">
+                    <div class="card">
+                        <div class="card-label">Costo por metro (58 cm)</div>
+                        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+                            <span style="font-size:18px;font-weight:700">$</span>
+                            <input type="number" id="tx-costo-metro" value="10000" step="500" min="0"
+                                oninput="txUpdateDisplay()"
+                                style="font-size:20px;font-weight:700;border:none;outline:none;width:100%;background:transparent;font-family:inherit">
+                        </div>
+                    </div>
+                    <div class="card">
+                        <div class="card-label">Multiplicador</div>
+                        <div style="display:flex;align-items:center;gap:8px;margin-top:8px">
+                            <input type="number" id="tx-multiplicador" value="2.97" step="0.01" min="1"
+                                oninput="txUpdateDisplay()"
+                                style="font-size:20px;font-weight:700;border:none;outline:none;width:80px;background:transparent;font-family:inherit">
+                            <span style="font-size:14px;color:var(--gray-500)">× costo</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="form-card" style="margin-bottom:24px">
+                    <div class="st-sizes">
+                        <button class="st-size-btn st-size-btn--active" data-nombre="Logo de pecho" data-ancho="8" data-alto="8" onclick="txSelectSize(this)">
+                            <span class="st-size-name">Logo de pecho</span>
+                            <span class="st-size-dim">8 × 8 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-nombre="Mediano" data-ancho="15" data-alto="20" onclick="txSelectSize(this)">
+                            <span class="st-size-name">Mediano</span>
+                            <span class="st-size-dim">15 × 20 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-nombre="A4" data-ancho="21" data-alto="30" onclick="txSelectSize(this)">
+                            <span class="st-size-name">A4</span>
+                            <span class="st-size-dim">21 × 30 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-nombre="Espalda" data-ancho="28" data-alto="40" onclick="txSelectSize(this)">
+                            <span class="st-size-name">Espalda</span>
+                            <span class="st-size-dim">28 × 40 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-nombre="" data-ancho="" data-alto="" onclick="txSelectSize(this)">
+                            <span class="st-size-name">Otra medida</span>
+                            <span class="st-size-dim">a elección</span>
+                        </button>
+                    </div>
+
+                    <div id="tx-otra-medida" class="form-grid" style="display:none;margin-bottom:16px">
+                        <div class="form-group">
+                            <label>Ancho del diseño (cm)</label>
+                            <input type="number" id="tx-ancho" placeholder="25" step="0.5" min="1" oninput="txUpdateDisplay()">
+                        </div>
+                        <div class="form-group">
+                            <label>Alto del diseño (cm)</label>
+                            <input type="number" id="tx-alto" placeholder="30" step="0.5" min="1" oninput="txUpdateDisplay()">
+                        </div>
+                    </div>
+
+                    <div class="st-presets">
+                        <button class="st-preset tx-preset st-preset--active" data-qty="1" onclick="txSetPreset(this)">1</button>
+                        <button class="st-preset tx-preset" data-qty="5" onclick="txSetPreset(this)">5</button>
+                        <button class="st-preset tx-preset" data-qty="10" onclick="txSetPreset(this)">10</button>
+                        <button class="st-preset tx-preset" data-qty="20" onclick="txSetPreset(this)">20</button>
+                        <button class="st-preset tx-preset" data-qty="50" onclick="txSetPreset(this)">50</button>
+                    </div>
+
+                    <div class="st-row">
+                        <div class="st-qty-control">
+                            <button type="button" onclick="txQtyAdj(-1)">−</button>
+                            <input type="number" id="tx-cantidad" value="1" min="1" oninput="txQtyInput()">
+                            <button type="button" onclick="txQtyAdj(1)">+</button>
+                        </div>
+                        <div class="st-price-display">
+                            <span class="st-price-val" id="tx-price">—</span>
+                            <span class="st-price-unit">en total</span>
+                        </div>
+                        <button class="btn btn-yellow" onclick="agregarTX()">＋ Agregar</button>
+                    </div>
+                    <div id="tx-detalle" style="margin-top:12px;font-size:12px;color:var(--gray-500)"></div>
+                    <div style="margin-top:6px;font-size:12px;color:var(--gray-500)">
+                        <i data-lucide="info" style="width:12px;height:12px;vertical-align:-2px;margin-right:4px"></i>Once Again · rollo de 58 cm · sin IVA (10/12/2026). Precio del transfer solo, sin planchado.
+                    </div>
+                </div>
+            </div>
+
+            </div>
+
+            </div><!-- /cotiz-secciones -->
+
+            <!-- Barra fija con el total (se muestra cuando hay algo en la cotización) -->
+            <div class="cf-barra" id="cf-barra">
+                <span class="cf-barra-info" id="cf-barra-info"></span>
+                <span class="cf-barra-total" id="cf-barra-total"></span>
+                <button class="btn btn-ghost" onclick="document.getElementById('cotiz-final-wrap').scrollIntoView({behavior:'smooth'})">Ver detalle</button>
+                <button class="btn btn-primary" onclick="cotizFinalCopiar()"><i data-lucide="copy"></i> Copiar</button>
             </div>
 
             <!-- Cotización final unificada -->
@@ -4088,16 +4075,20 @@ function quitarUV(i) {
 
 const TX_ANCHO_ROLLO_CM = 58;
 const TX_SEPARACION_CM  = 1;
+// Mínimo de referencia: medio metro lineal por pedido (10/12/2026, Eli). Si Once Again confirma otro, cambiarlo acá
+// y en la web (index.html, TX_MIN_CM). Multiplicador 2,97 (no 3) para que los precios no salgan redondos.
+// TIENE QUE SER IGUAL a la sección DTF textil de la web (TX_COSTO_METRO, TX_MULT, TX_MIN_CM).
+const TX_MIN_LARGO_CM   = 50;
 let cotizadorTXPiezas = [];
 
 function cotizarTXCalc(anchoCm, altoCm, cantidad) {
     const costoMetro = parseFloat(document.getElementById('tx-costo-metro').value)   || 10000;
-    const multi      = parseFloat(document.getElementById('tx-multiplicador').value) || 3;
+    const multi      = parseFloat(document.getElementById('tx-multiplicador').value) || 2.97;
     const ac = dtfAcomodar(anchoCm, altoCm, cantidad, TX_ANCHO_ROLLO_CM, TX_SEPARACION_CM);
     if (!ac) return null;   // no entra en el ancho del rollo
-    const largoCob = Math.max(ac.largoCm, COTIZADOR_MIN_LARGO_CM);
+    const largoCob = Math.max(ac.largoCm, TX_MIN_LARGO_CM);
     const costo    = Math.round(largoCob / 100 * costoMetro);
-    const venta    = Math.round(costo * multi);
+    const venta    = Math.round(costo * multi / 10) * 10;
     const ganancia = venta - costo;
     return { ...ac, largoCob, costo, venta, ganancia, cantidad };
 }
@@ -4122,7 +4113,7 @@ function txUpdateDisplay() {
     const r = cotizarTXCalc(m.ancho, m.alto, cant);
     if (!r) { precio.textContent = '—'; det.textContent = '⚠ No entra: el diseño tiene que medir 58 cm o menos de un lado.'; return; }
     precio.textContent = formatPeso(r.venta);
-    det.textContent = `${formatPeso(Math.round(r.venta / cant))} c/u · ${r.largoCob} cm de rollo (${r.porFila} por fila${r.girado ? ', girados' : ''}) · Costo ${formatPeso(r.costo)} · Gan. ${formatPeso(r.ganancia)}`;
+    det.textContent = `${formatPeso(Math.round(r.venta / cant))} c/u · ${r.largoCob} cm de rollo${r.largoCm < TX_MIN_LARGO_CM ? ' (mínimo medio metro: entran más sin cambiar el precio)' : ''} · ${r.porFila} por fila${r.girado ? ', girados' : ''} · Costo ${formatPeso(r.costo)} · Gan. ${formatPeso(r.ganancia)}`;
 }
 
 function txSelectSize(btn) {
@@ -4312,7 +4303,7 @@ function renderCotizFinal() {
     const hasTJ  = cotizadorTarjetasPiezas.length > 0;
     const hasFO  = cotizadorFolletosPiezas.length > 0;
     const hasTX  = cotizadorTXPiezas.length > 0;
-    if (!hasV && !hasS && !hasSTF && !hasUV && !hasTJ && !hasFO && !hasTX) { wrap.style.display = 'none'; return; }
+    if (!hasV && !hasS && !hasSTF && !hasUV && !hasTJ && !hasFO && !hasTX) { wrap.style.display = 'none'; document.getElementById('cf-barra').style.display = 'none'; return; }
     wrap.style.display = '';
 
     const titulo = (document.getElementById('cotiz-titulo').value || '').trim();
@@ -4496,6 +4487,12 @@ function renderCotizFinal() {
             <div></div>`;
     }
     document.getElementById('cf-totales').innerHTML = html;
+    const nItems = cotizadorPiezas.length + stCart.length + dtfCart.length + cotizadorUVPiezas.length
+                 + cotizadorTarjetasPiezas.length + cotizadorFolletosPiezas.length + cotizadorTXPiezas.length;
+    const titBarra = titulo ? `${titulo} · ` : '';
+    document.getElementById('cf-barra-info').textContent = `${titBarra}${nItems} ítem${nItems > 1 ? 's' : ''} en la cotización`;
+    document.getElementById('cf-barra-total').textContent = formatPeso(totGeneral);
+    document.getElementById('cf-barra').style.display = 'flex';
     lucide.createIcons();
 }
 
@@ -4632,6 +4629,46 @@ function cotizFinalVaciar() {
 // TIENE QUE SER IGUAL a BOLSA de la web (index.html y app.js).
 const ST_BOLSA = { "Mini (3×3 cm)": 263, "Chico (5×5 cm)": 263, "Mediano (10×10 cm)": 408, "Grande (15×15 cm)": 408 };
 
+// ─── AVISO DE MARGEN (Stickers y Stickers DTF) ───────────────────────────────
+// Los precios de estos dos cotizadores son las tablas fijas de la web. Para saber si siguen dejando margen,
+// se estima el costo con la Lista de precios (Pampa para vinilo, Once Again para DTF) y se muestra
+// cuántas veces el costo se está cobrando. Es una estimación: no sabe cómo se arma la lámina real.
+const ST_COSTO_MATERIAL = {
+    blanco:      { nombre: '20103 · Vinilo UV + Corte Prof',              def: 25400 },
+    holografico: { nombre: '20403 · Especial + Blanco/Laca + Corte Prof', def: 37000 },
+    laca:        { nombre: '20209 · Vinilo UV + Blanco/Laca + Corte Prof', def: 33500 },
+};
+const DTF_STICKER_MATERIAL = { nombre: 'DTF UV · Once Again 58 cm', def: 18000 };   // por metro lineal
+const COSTO_SEP_CM  = 0.5;   // separación entre stickers en la lámina
+const MARGEN_ALERTA = 2.5;   // menos que esto → aviso en naranja
+
+function costoLista(m) { const v = (tarifaConfig.materiales || {})[m.nombre]; return v > 0 ? v : m.def; }
+function medidaDeTam(size) {
+    const m = size.match(/(\d+(?:[.,]\d+)?)\s*×\s*(\d+(?:[.,]\d+)?)/);
+    return m ? [parseFloat(m[1].replace(',', '.')), parseFloat(m[2].replace(',', '.'))] : null;
+}
+function costoHintHTML(costo, venta, quien) {
+    if (!(costo > 0) || !(venta > 0)) return '';
+    const x = venta / costo;
+    const bajo = x < MARGEN_ALERTA;
+    return `<span style="${bajo ? 'color:#ea580c;font-weight:600' : ''}">${bajo ? '⚠ ' : ''}Costo ${quien} aprox.: ${formatPeso(Math.round(costo))} · estás cobrando ×${x.toFixed(1).replace('.', ',')} el costo</span>`;
+}
+function stCostoEstimado(size, qty, material) {
+    const med = medidaDeTam(size);
+    if (!med) return 0;
+    const m2 = qty * (med[0] + COSTO_SEP_CM) * (med[1] + COSTO_SEP_CM) / 10000;
+    return m2 * costoLista(ST_COSTO_MATERIAL[material] || ST_COSTO_MATERIAL.blanco);
+}
+function dtfCostoEstimado(size, qty) {
+    const med = medidaDeTam(size);
+    if (!med) return 0;
+    const ac = dtfAcomodar(med[0], med[1], qty, 58, COSTO_SEP_CM);
+    return ac ? ac.largoCm / 100 * costoLista(DTF_STICKER_MATERIAL) : 0;
+}
+function refrescarAvisosCosto() {
+    try { stUpdateDisplay(); dtfUpdateDisplay(); } catch (e) {}
+}
+
 // ─── COTIZADOR STICKERS DTF ──────────────────────────────────────────────────
 
 const ST_DTF_PRICE_TABLE = {
@@ -4683,6 +4720,8 @@ function dtfUpdateDisplay() {
     const qty = Math.max(1, +document.getElementById('dtf-qty').value || 1);
     const r = dtfCalcPrice(dtfCurrentSize, qty);
     document.getElementById('dtf-price').textContent = formatPeso(r.total);
+    document.getElementById('dtf-costo-hint').innerHTML =
+        costoHintHTML(dtfCostoEstimado(dtfCurrentSize, qty), r.total - r.bolsa, 'Once Again');
 }
 
 function dtfQtyInput() {
@@ -4768,17 +4807,18 @@ const ST_PRICE_TABLE = {
     ],
 };
 
-// Vinilo holográfico: mismos tamaños y cantidades, precio escalado por el costo del m².
+// Vinilo holográfico y con laca: mismos tamaños y cantidades, precio escalado por el costo del m².
 // Blanco = Pampa 20103 (UV + corte prof) $25.400/m². Holográfico = Pampa 20403 (tornasolado + blanco/laca + corte prof) $37.000/m².
-// Si cambia algún costo, actualizar estos dos valores: la tabla holográfica se recalcula sola.
-const ST_COSTO_M2 = { blanco: 25400, holografico: 37000 };
-const ST_MATERIAL_NOMBRE = { blanco: 'Vinilo blanco', holografico: 'Vinilo holográfico' };
+// Con laca sectorizada = Pampa 20209 (UV + blanco/laca + corte prof) $33.500/m².
+// Si cambia algún costo, actualizar estos valores: las tablas de holográfico y laca se recalculan solas.
+const ST_COSTO_M2 = { blanco: 25400, holografico: 37000, laca: 33500 };
+const ST_MATERIAL_NOMBRE = { blanco: 'Vinilo blanco', holografico: 'Vinilo holográfico', laca: 'Vinilo con laca sectorizada' };
 const stRedondeo10 = v => Math.round(v / 10) * 10;
 
 function stTabla(size, material) {
     const base = ST_PRICE_TABLE[size];
-    if (material !== 'holografico') return base;
-    const f = ST_COSTO_M2.holografico / ST_COSTO_M2.blanco;
+    if (!ST_COSTO_M2[material] || material === 'blanco') return base;
+    const f = ST_COSTO_M2[material] / ST_COSTO_M2.blanco;
     return base.map(t => ({ qty: t.qty, price: stRedondeo10(t.price * f), list: stRedondeo10(t.list * f) }));
 }
 
@@ -4787,9 +4827,11 @@ let stCurrentMaterial = 'blanco';
 let stCart = [];
 
 
-// Nombre del ítem en el carrito y en el texto copiado: el blanco queda como antes, el holográfico se aclara
+// Nombre del ítem en el carrito y en el texto copiado: el blanco queda como antes, el holográfico y el con laca se aclaran
 function stNombreItem(item) {
-    return item.material === 'holografico' ? `${item.size} holográfico` : item.size;
+    if (item.material === 'holografico') return `${item.size} holográfico`;
+    if (item.material === 'laca') return `${item.size} con laca sectorizada`;
+    return item.size;
 }
 
 function stCalcPrice(size, qty, material = 'blanco') {
@@ -4827,6 +4869,8 @@ function stUpdateDisplay() {
     } else {
         bolsaEl.style.display = 'none';
     }
+    document.getElementById('st-costo-hint').innerHTML =
+        costoHintHTML(stCostoEstimado(stCurrentSize, qty, stCurrentMaterial), r.total - r.bolsa, 'Pampa');
 }
 
 function stQtyInput() {
@@ -5204,6 +5248,7 @@ document.addEventListener('click', e => {
 async function loadTarifaConfig() {
     const { data } = await sb.from('tarifa_config').select('*').eq('id', 1).single();
     if (data) tarifaConfig = { valor_hora: data.valor_hora, margen: data.margen, materiales: data.materiales || {}, tiempos_mo: data.tiempos_mo || {} };
+    refrescarAvisosCosto();
     const valorHora = tarifaConfig.valor_hora || 0;
     if (valorHora > 0) {
         const sin_mo = allPedidos.filter(p => (p.minutos_diseno || p.minutos_corte) && p.costo_mo == null);
@@ -6358,6 +6403,7 @@ async function listaPrecioCambio(i, valor) {
     tarifaConfig.materiales[nombre] = v;
     await saveMateriales();
     renderListaPrecios();
+    refrescarAvisosCosto();
 }
 
 async function listaBorrar(i) {
