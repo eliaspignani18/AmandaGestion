@@ -5844,8 +5844,9 @@ function renderEnviosTable() {
         : allEnvios.filter(e => e.estado === filterEnvioEstado);
     if (filterEnvioPlotter !== 'todos') base = base.filter(e => e.plotter === filterEnvioPlotter);
     const list = base.slice().sort((a, b) => {
-        if (a.estado === 'pagado' && b.estado !== 'pagado') return 1;
-        if (a.estado !== 'pagado' && b.estado === 'pagado') return -1;
+        // agrupados por estado (Sin precio, Con precio, Retirado, Pagado) y adentro, lo más nuevo arriba
+        const orden = Object.keys(ESTADOS_ENVIO), oa = orden.indexOf(a.estado), ob = orden.indexOf(b.estado);
+        if (oa !== ob) return oa - ob;
         return (b.fecha || '').localeCompare(a.fecha || '');
     });
 
