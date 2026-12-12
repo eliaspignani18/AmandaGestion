@@ -2771,6 +2771,7 @@ async function loadAll() {
     renderDashboard();
     renderTarjetasTabla();
     renderFolletosTabla();
+    renderEnviosTable();        // si no, al cambiar el estado de un envío la tabla no se actualiza hasta recargar
     txUpdateDisplay();
 }
 
