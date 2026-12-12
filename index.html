@@ -868,6 +868,7 @@
         /* Envíos al plotter */
         .badge-env-enviado    { background: #fff7ed; color: #c2410c; }
         .badge-env-con_precio { background: #fef9c3; color: #a16207; }
+        .badge-env-retirado   { background: #e0e7ff; color: #4338ca; }
         .badge-env-pagado     { background: #dcfce7; color: #15803d; }
         .badge-plt-gutenberg  { background: #f3e8ff; color: #7c3aed; }
         .badge-plt-pampa      { background: #dbeafe; color: #1d4ed8; }
@@ -984,6 +985,7 @@
         html[data-theme="dark"] .badge-stock,
         html[data-theme="dark"] .badge-empresa,
         html[data-theme="dark"] .badge-env-con_precio { background: rgba(253,233,122,.18); color: #fde97a; }
+        html[data-theme="dark"] .badge-env-retirado   { background: rgba(129,140,248,.2); color: #c7d2fe; }
         html[data-theme="dark"] .badge-cortar      { background: rgba(244,63,94,.2); color: #fda4af; }
         html[data-theme="dark"] .badge-listo,
         html[data-theme="dark"] .badge-packaging   { background: rgba(20,184,166,.2); color: #5eead4; }
@@ -1579,6 +1581,7 @@
                 <button class="filter-btn active" id="fenv-todos"      onclick="setFilterEnvio('todos',this)">Todos</button>
                 <button class="filter-btn"        id="fenv-enviado"    onclick="setFilterEnvio('enviado',this)">Sin precio</button>
                 <button class="filter-btn"        id="fenv-con_precio" onclick="setFilterEnvio('con_precio',this)">Con precio</button>
+                <button class="filter-btn"        id="fenv-retirado"   onclick="setFilterEnvio('retirado',this)">Retirados sin pagar</button>
                 <button class="filter-btn"        id="fenv-pagado"     onclick="setFilterEnvio('pagado',this)">Pagados</button>
             </div>
             <div class="filters">
@@ -1639,6 +1642,7 @@
                         <select id="env-estado" onchange="toggleEnvioMonto()">
                             <option value="enviado">Sin precio aún</option>
                             <option value="con_precio">Con precio, sin pagar</option>
+                            <option value="retirado">Retirado, sin pagar</option>
                             <option value="pagado">Pagado</option>
                         </select>
                     </div>
@@ -2619,9 +2623,10 @@ const PLOTTERS = {
     dtf:       { label: 'DTF',       badge: 'badge-plt-dtf' },
 };
 const ESTADOS_ENVIO = {
-    enviado:    { label: 'Sin precio', badge: 'badge-env-enviado' },
-    con_precio: { label: 'Con precio', badge: 'badge-env-con_precio' },
-    pagado:     { label: 'Pagado',     badge: 'badge-env-pagado' },
+    enviado:    { label: 'Sin precio', badge: 'badge-env-enviado',    color: '#f97316' },
+    con_precio: { label: 'Con precio', badge: 'badge-env-con_precio', color: '#eab308' },
+    retirado:   { label: 'Retirado',   badge: 'badge-env-retirado',   color: '#6366f1' },   // ya lo retiré, falta pagarlo (12/12/2026)
+    pagado:     { label: 'Pagado',     badge: 'badge-env-pagado',     color: '#22c55e' },
 };
 
 // ─── AUTH ─────────────────────────────────────────────────────────────────────
@@ -2841,14 +2846,16 @@ function renderDashboard() {
 
     let plotterDeudaHtml = '';
     Object.entries(PLOTTERS).forEach(([key, plt]) => {
-        const pendientes = allEnvios.filter(e => e.plotter === key && e.estado === 'con_precio');
+        const pendientes = allEnvios.filter(e => e.plotter === key && (e.estado === 'con_precio' || e.estado === 'retirado'));
         const monto = pendientes.reduce((s, e) => s + (e.monto || 0), 0);
-        const sinPrecio = allEnvios.filter(e => e.plotter === key && e.estado === 'enviado').length;
-        if (monto === 0 && sinPrecio === 0) return;
+        const sinPrecio = allEnvios.filter(e => e.plotter === key && (e.estado === 'enviado' || (e.estado === 'retirado' && !e.monto))).length;
+        const porRetirar = allEnvios.filter(e => e.plotter === key && (e.estado === 'enviado' || e.estado === 'con_precio')).length;
+        if (monto === 0 && sinPrecio === 0 && porRetirar === 0) return;
         plotterDeudaHtml += `<div style="padding:10px 0;border-bottom:1px solid var(--gray-200)">
             <div style="font-size:12px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:0.05em;margin-bottom:4px">Amanda le debe a ${plt.label}</div>
             ${monto > 0 ? `<div style="font-size:18px;font-weight:700;color:#16a34a">${hideMontos ? '$***' : formatPeso(monto)}</div>` : ''}
             ${sinPrecio > 0 ? `<div style="font-size:12px;color:var(--gray-500);margin-top:2px">${sinPrecio} envío${sinPrecio > 1 ? 's' : ''} sin precio aún</div>` : ''}
+            ${porRetirar > 0 ? `<div style="font-size:12px;color:var(--gray-500);margin-top:2px">${porRetirar} para retirar</div>` : ''}
         </div>`;
     });
     document.getElementById('deuda-amanda').innerHTML = deudaHtml + plotterDeudaHtml;
@@ -5866,7 +5873,7 @@ function renderEnviosTable() {
                         return p ? esc(p.cliente_nombre) : '';
                     }).filter(Boolean).join(', ');
                     return `
-                    <tr onclick="editEnvio('${e.id}')" style="cursor:pointer" class="${e.estado === 'pagado' ? 'row-entregado' : ''}">
+                    <tr onclick="editEnvio('${e.id}')" class="fila-estado" style="cursor:pointer;--c:${(ESTADOS_ENVIO[e.estado] || {}).color || 'transparent'}">
                         <td>${formatDate(e.fecha)}</td>
                         <td><span class="badge ${plt.badge}">${plt.label}</span></td>
                         <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--gray-700)">${pedidosNames || '<span class="text-gray">—</span>'}</td>
@@ -5887,7 +5894,7 @@ function renderEnviosTable() {
 
 function setFilterEnvio(val, btn) {
     filterEnvioEstado = val;
-    document.querySelectorAll('#fenv-todos,#fenv-enviado,#fenv-con_precio,#fenv-pagado').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#fenv-todos,#fenv-enviado,#fenv-con_precio,#fenv-retirado,#fenv-pagado').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     renderEnviosTable();
 }
@@ -5964,13 +5971,15 @@ function promptMonto() {
 
 async function cambiarEstadoEnvio(id, nuevoEstado, montoActual) {
     let monto = montoActual;
+    let res;
     if ((nuevoEstado === 'con_precio' || nuevoEstado === 'pagado') && !monto) {
         monto = await promptMonto();
         if (!monto) { renderEnviosTable(); return; }
-        await sb.from('envios_plotter').update({ estado: nuevoEstado, monto }).eq('id', id);
+        res = await sb.from('envios_plotter').update({ estado: nuevoEstado, monto }).eq('id', id);
     } else {
-        await sb.from('envios_plotter').update({ estado: nuevoEstado }).eq('id', id);
+        res = await sb.from('envios_plotter').update({ estado: nuevoEstado }).eq('id', id);
     }
+    if (res.error) { alert('No se pudo cambiar el estado: ' + res.error.message); await loadAll(); return; }
     if (nuevoEstado === 'pagado') {
         const envio = allEnvios.find(x => x.id === id);
         if (envio && envio.estado !== 'pagado') {
@@ -6634,7 +6643,7 @@ async function saveEnvio() {
         errEl.style.display = 'block';
         return;
     }
-    if (estado !== 'enviado' && !monto) {
+    if (estado !== 'enviado' && estado !== 'retirado' && !monto) {
         errEl.textContent = 'El monto es obligatorio cuando hay precio.';
         errEl.style.display = 'block';
         return;
