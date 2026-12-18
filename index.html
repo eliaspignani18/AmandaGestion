@@ -381,6 +381,13 @@
         .cal-chip.quieto { outline:2px solid var(--red); outline-offset:-2px; }
         .cal-chip.entrega { background:transparent; border:1.5px dashed var(--c); border-left-width:1.5px; font-style:italic; }
         .cal-chip.entrega.vencida { border-color:var(--red); color:var(--red); }
+        .cal-aviso { display:flex; flex-wrap:wrap; align-items:center; gap:6px 8px; margin:0 0 12px; padding:8px 12px; border:1.5px solid var(--red); border-radius:var(--radius);
+                     background:color-mix(in srgb, var(--red) 10%, var(--white)); font-size:13px; }
+        .cal-aviso strong { color:var(--red); margin-right:4px; }
+        .cal-aviso .cal-chip { max-width:180px; }
+        .cal-aviso button { margin-left:auto; }
+        .cal-nav .cal-prev { position:relative; }
+        .cal-nav .cal-prev .cal-badge { position:absolute; top:-6px; right:-6px; min-width:17px; height:17px; padding:0 4px; border-radius:9px; background:var(--red); color:#fff; font-size:11px; line-height:17px; font-weight:700; }
         .cal-pop { position:fixed; z-index:1000; width:260px; background:var(--white); border:1.5px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-stamp); padding:12px; font-size:13px; }
         .cal-pop h4 { margin:0 0 2px; font-size:15px; }
         .cal-pop .cal-pop-desc { color:var(--gray-600); margin-bottom:10px; }
@@ -1328,13 +1335,14 @@
             <div class="view-header">
                 <h2>Calendario</h2>
                 <div class="cal-nav">
-                    <button class="filter-btn" onclick="calMover(-1)" title="Mes anterior">‹</button>
+                    <button class="filter-btn cal-prev" id="cal-prev" onclick="calMover(-1)" title="Mes anterior">‹</button>
                     <span class="cal-mes" id="cal-mes"></span>
                     <button class="filter-btn" onclick="calMover(1)" title="Mes siguiente">›</button>
                     <button class="filter-btn" onclick="calHoy()">Hoy</button>
                 </div>
             </div>
             <div class="cal-leyenda" id="cal-leyenda"></div>
+            <div class="cal-aviso" id="cal-aviso" style="display:none"></div>
             <div class="cal-grid" id="cal-grid"></div>
             <p class="text-gray" style="font-size:12px;margin-top:8px">Cada pedido aparece el día en que cambió de estado por última vez. Arrastralo (o tocalo) para cambiarle la fecha. Borde rojo: sin movimiento. Punteado: fecha de entrega.</p>
         </div>
@@ -5847,6 +5855,7 @@ function calFechaEstado(p) {
     return (p.fecha_pedido || p.created_at || '').slice(0, 10) || null;
 }
 function calMover(n) { calRef.setMonth(calRef.getMonth() + n); renderCalendario(); }
+function calIrA(y, m) { calRef = new Date(y, m, 1); renderCalendario(); }
 function calHoy() { calRef = new Date(); calRef.setDate(1); renderCalendario(); }
 
 function renderCalendario() {
@@ -5898,6 +5907,29 @@ function renderCalendario() {
             <span class="cal-num">${d.getDate()}</span>${chips}${entregas}</div>`;
     }
     grid.innerHTML = html;
+
+    // Aviso de pedidos que siguen pendientes y quedaron antes de lo que se ve (meses anteriores)
+    const desde = calFechaKey(inicio);
+    const viejos = activos.filter(p => { const k = calFechaEstado(p); return k && k < desde; })
+        .sort((a, b) => calFechaEstado(a) < calFechaEstado(b) ? 1 : -1);
+    const aviso = document.getElementById('cal-aviso');
+    const prev = document.getElementById('cal-prev');
+    prev.innerHTML = '‹' + (viejos.length ? `<span class="cal-badge">${viejos.length}</span>` : '');
+    if (viejos.length) {
+        const [y, m] = calFechaEstado(viejos[0]).split('-').map(Number);
+        const mesNombre = new Date(y, m - 1, 1).toLocaleDateString('es-AR', { month: 'long' });
+        aviso.innerHTML = `<strong>${viejos.length === 1 ? '1 pedido pendiente' : viejos.length + ' pedidos pendientes'} de meses anteriores:</strong>
+            ${viejos.map(p => {
+                const est = ESTADOS.find(e => e.key === p.estado) || {};
+                const [, mm, dd] = calFechaEstado(p).split('-');
+                return `<span class="cal-chip" style="--c:${est.color || '#999'}" onclick="calAbrirPop(event,'${p.id}')" title="${esc((est.label || p.estado) + ' desde el ' + dd + '/' + mm)}">${esc(p.cliente_nombre || '—')} · ${dd}/${mm}</span>`;
+            }).join('')}
+            <button class="filter-btn" onclick="calIrA(${y}, ${m - 1})">Ir a ${mesNombre}</button>`;
+        aviso.style.display = '';
+    } else {
+        aviso.style.display = 'none';
+        aviso.innerHTML = '';
+    }
     calAjustarAlto();
 }
 
