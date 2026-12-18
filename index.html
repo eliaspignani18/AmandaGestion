@@ -360,6 +360,39 @@
         .campanita::after { content:''; position:absolute; top:-1px; right:-2px; width:7px; height:7px; border-radius:50%; background:#ef4444; border:1.5px solid var(--white); }
         @keyframes campana { 0%,70%,100% { transform: rotate(0); } 75% { transform: rotate(14deg); } 80% { transform: rotate(-12deg); } 85% { transform: rotate(8deg); } 90% { transform: rotate(-5deg); } }
         @media (prefers-reduced-motion: reduce) { .campanita { animation: none; } }
+        /* ─── CALENDARIO DE PEDIDOS ─── */
+        .cal-nav { display:flex; align-items:center; gap:8px; }
+        .cal-nav .cal-mes { min-width:150px; text-align:center; font-weight:700; }
+        .cal-leyenda { display:flex; flex-wrap:wrap; gap:6px 14px; margin:0 0 12px; font-size:12px; color:var(--gray-600); }
+        .cal-leyenda span { display:inline-flex; align-items:center; gap:5px; }
+        .cal-leyenda i.dot { width:10px; height:10px; border-radius:3px; background:var(--c); display:inline-block; }
+        .cal-grid { display:grid; grid-template-columns:repeat(7, minmax(0,1fr)); border:1.5px solid var(--line); border-radius:var(--radius); overflow:hidden; background:var(--white); }
+        .cal-dow { padding:6px 8px; font-size:12px; font-weight:700; text-transform:uppercase; background:var(--cream-200); border-bottom:1.5px solid var(--line); }
+        .cal-dia { min-height:104px; padding:4px 5px 6px; border-right:1px solid var(--gray-200); border-bottom:1px solid var(--gray-200); display:flex; flex-direction:column; gap:3px; min-width:0; }
+        .cal-dia:nth-child(7n) { border-right:none; }
+        .cal-dia.otro-mes { background:var(--gray-50); }
+        .cal-dia.otro-mes .cal-num { opacity:.4; }
+        .cal-dia.hoy { box-shadow: inset 0 0 0 2px var(--yellow-dark); background:color-mix(in srgb, var(--yellow) 18%, var(--white)); }
+        .cal-dia.drop-ok { background:color-mix(in srgb, var(--yellow) 35%, var(--white)); }
+        .cal-num { font-size:12px; font-weight:700; color:var(--gray-600); }
+        .cal-chip { font-size:12px; line-height:1.25; padding:3px 6px; border-radius:5px; cursor:pointer; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+                    background:color-mix(in srgb, var(--c) 22%, var(--white)); border-left:4px solid var(--c); color:var(--black); }
+        .cal-chip:hover { background:color-mix(in srgb, var(--c) 38%, var(--white)); }
+        .cal-chip.quieto { outline:2px solid var(--red); outline-offset:-2px; }
+        .cal-chip.entrega { background:transparent; border:1.5px dashed var(--c); border-left-width:1.5px; font-style:italic; }
+        .cal-chip.entrega.vencida { border-color:var(--red); color:var(--red); }
+        .cal-pop { position:fixed; z-index:1000; width:260px; background:var(--white); border:1.5px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow-stamp); padding:12px; font-size:13px; }
+        .cal-pop h4 { margin:0 0 2px; font-size:15px; }
+        .cal-pop .cal-pop-desc { color:var(--gray-600); margin-bottom:10px; }
+        .cal-pop label { display:block; font-size:12px; font-weight:600; margin:8px 0 3px; }
+        .cal-pop select, .cal-pop input { width:100%; }
+        .cal-pop .cal-pop-btns { display:flex; gap:6px; margin-top:12px; justify-content:flex-end; }
+        @media (max-width: 768px) {
+            .cal-dia { min-height:70px; padding:2px; }
+            .cal-chip { font-size:10px; padding:2px 3px; border-left-width:3px; }
+            .cal-dow { padding:4px 3px; font-size:10px; }
+        }
+        html[data-theme="dark"] .cal-chip { color:inherit; }
         .tarea-vence { font-size:11px; padding:2px 7px; border-radius: var(--radius); background:var(--gray-100); color:var(--gray-600); }
         .tarea-vence.vencida { background:#fee2e2; color:#dc2626; }
 
@@ -1112,6 +1145,7 @@
         <nav>
             <button class="nav-btn" data-view="dashboard" onclick="showView('dashboard')"><i data-lucide="layout-dashboard"></i> Dashboard</button>
             <button class="nav-btn" data-view="estadisticas" onclick="showView('estadisticas')"><i data-lucide="bar-chart-2"></i> Estadísticas</button>
+            <button class="nav-btn" data-view="calendario" onclick="showView('calendario')"><i data-lucide="calendar-days"></i> Calendario</button>
 
             <div class="nav-group">
                 <button class="nav-btn nav-parent" data-group="pedidos" onclick="navGroupClick('pedidos')"><i data-lucide="clipboard-list"></i> Pedidos<i data-lucide="chevron-right" class="nav-chevron"></i></button>
@@ -1287,6 +1321,22 @@
                     <div id="est-productos"></div>
                 </div>
             </div>
+        </div>
+
+        <!-- CALENDARIO -->
+        <div id="view-calendario" class="view">
+            <div class="view-header">
+                <h2>Calendario</h2>
+                <div class="cal-nav">
+                    <button class="filter-btn" onclick="calMover(-1)" title="Mes anterior">‹</button>
+                    <span class="cal-mes" id="cal-mes"></span>
+                    <button class="filter-btn" onclick="calMover(1)" title="Mes siguiente">›</button>
+                    <button class="filter-btn" onclick="calHoy()">Hoy</button>
+                </div>
+            </div>
+            <div class="cal-leyenda" id="cal-leyenda"></div>
+            <div class="cal-grid" id="cal-grid"></div>
+            <p class="text-gray" style="font-size:12px;margin-top:8px">Cada pedido aparece el día en que cambió de estado por última vez. Arrastralo (o tocalo) para cambiarle la fecha. Borde rojo: sin movimiento. Punteado: fecha de entrega.</p>
         </div>
 
         <!-- PEDIDOS -->
@@ -2722,6 +2772,7 @@ function showView(name) {
     if (name === 'ideas')           renderIdeas();
     if (name === 'tareas')          renderTareas();
     if (name === 'estadisticas')    renderEstadisticas();
+    if (name === 'calendario')      renderCalendario();
     closeSidebar();
 }
 
@@ -2772,6 +2823,7 @@ async function loadAll() {
     renderTarjetasTabla();
     renderFolletosTabla();
     renderEnviosTable();        // si no, al cambiar el estado de un envío la tabla no se actualiza hasta recargar
+    if (document.getElementById('view-calendario')?.classList.contains('active')) renderCalendario();
     txUpdateDisplay();
 }
 
@@ -5780,6 +5832,142 @@ function diasSinMovimiento(p) {
     if (entregaCerca(p) && dias >= ALERTA_DIAS_QUIETO) return dias;
     return null;
 }
+
+// ─── CALENDARIO ───────────────────────────────────────────────────────────────
+// Cada pedido no entregado se ubica en el día de su último cambio de estado (estado_cambiado_at;
+// si no hay, la fecha de carga). Arrastrar o tocar un pedido permite cambiar esa fecha a mano.
+// La fecha de entrega se muestra aparte, como etiqueta punteada.
+let calRef = new Date(); calRef.setDate(1);
+
+function calFechaKey(d) {
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+function calFechaEstado(p) {
+    if (p.estado_cambiado_at) return calFechaKey(new Date(p.estado_cambiado_at));
+    return (p.fecha_pedido || p.created_at || '').slice(0, 10) || null;
+}
+function calMover(n) { calRef.setMonth(calRef.getMonth() + n); renderCalendario(); }
+function calHoy() { calRef = new Date(); calRef.setDate(1); renderCalendario(); }
+
+function renderCalendario() {
+    calCerrarPop();
+    const grid = document.getElementById('cal-grid');
+    if (!grid) return;
+    const mes = calRef.toLocaleDateString('es-AR', { month: 'long' });
+    document.getElementById('cal-mes').textContent = mes[0].toUpperCase() + mes.slice(1) + ' ' + calRef.getFullYear();
+    document.getElementById('cal-leyenda').innerHTML = ESTADOS.filter(e => e.key !== 'entregado')
+        .map(e => `<span style="--c:${e.color}"><i class="dot"></i>${e.label}</span>`).join('');
+
+    const activos = allPedidos.filter(p => p.estado !== 'entregado');
+    const porDia = {}, entregasDia = {};
+    activos.forEach(p => {
+        const k = calFechaEstado(p);
+        if (k) (porDia[k] = porDia[k] || []).push(p);
+        if (p.fecha_entrega) (entregasDia[p.fecha_entrega] = entregasDia[p.fecha_entrega] || []).push(p);
+    });
+
+    // Grilla de lunes a domingo, desde el lunes de la semana del día 1 hasta completar la última semana
+    const inicio = new Date(calRef);
+    inicio.setDate(1 - ((inicio.getDay() + 6) % 7));
+    const fin = new Date(calRef.getFullYear(), calRef.getMonth() + 1, 0);
+    fin.setDate(fin.getDate() + (7 - ((fin.getDay() + 6) % 7) - 1));
+    const hoyKey = calFechaKey(new Date());
+
+    let html = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'].map(d => `<div class="cal-dow">${d}</div>`).join('');
+    for (const d = new Date(inicio); d <= fin; d.setDate(d.getDate() + 1)) {
+        const k = calFechaKey(d);
+        const clases = ['cal-dia'];
+        if (d.getMonth() !== calRef.getMonth()) clases.push('otro-mes');
+        if (k === hoyKey) clases.push('hoy');
+        const chips = (porDia[k] || [])
+            .sort((a, b) => ESTADOS.findIndex(e => e.key === a.estado) - ESTADOS.findIndex(e => e.key === b.estado))
+            .map(p => {
+                const est = ESTADOS.find(e => e.key === p.estado) || {};
+                const quieto = diasSinMovimiento(p) != null;
+                const tip = `${p.cliente_nombre || ''} · ${est.label || p.estado}${p.descripcion ? ' · ' + p.descripcion : ''}${quieto ? ' · sin movimiento hace ' + diasQuieto(p) + ' días' : ''}`;
+                return `<div class="cal-chip${quieto ? ' quieto' : ''}" style="--c:${est.color || '#999'}" draggable="true"
+                    ondragstart="calDragStart(event,'${p.id}')" onclick="calAbrirPop(event,'${p.id}')" title="${esc(tip)}">${esc(p.cliente_nombre || '—')}</div>`;
+            }).join('');
+        const entregas = (entregasDia[k] || []).map(p => {
+            const est = ESTADOS.find(e => e.key === p.estado) || {};
+            const vencida = diasParaEntrega(p.fecha_entrega) < 0;
+            return `<div class="cal-chip entrega${vencida ? ' vencida' : ''}" style="--c:${est.color || '#999'}" onclick="calAbrirPop(event,'${p.id}')"
+                title="${esc('Entrega: ' + (p.cliente_nombre || '') + (vencida ? ' (vencida)' : ''))}">Entrega: ${esc(p.cliente_nombre || '—')}</div>`;
+        }).join('');
+        html += `<div class="${clases.join(' ')}" data-dia="${k}" ondragover="calDragOver(event)" ondragleave="this.classList.remove('drop-ok')" ondrop="calDrop(event,'${k}')">
+            <span class="cal-num">${d.getDate()}</span>${chips}${entregas}</div>`;
+    }
+    grid.innerHTML = html;
+}
+
+function calDragStart(ev, id) { ev.dataTransfer.setData('text/plain', id); ev.dataTransfer.effectAllowed = 'move'; }
+function calDragOver(ev) { ev.preventDefault(); ev.currentTarget.classList.add('drop-ok'); }
+async function calDrop(ev, dia) {
+    ev.preventDefault();
+    ev.currentTarget.classList.remove('drop-ok');
+    const id = ev.dataTransfer.getData('text/plain');
+    if (id) await calCambiarFecha(id, dia);
+}
+
+// Guarda la fecha del último cambio de estado (al mediodía, para que no se corra de día por la zona horaria)
+async function calCambiarFecha(id, dia) {
+    const p = allPedidos.find(x => x.id === id);
+    if (!p || !dia || calFechaEstado(p) === dia) return;
+    const [y, m, d] = dia.split('-').map(Number);
+    const iso = new Date(y, m - 1, d, 12).toISOString();
+    const { error } = await sb.from('pedidos').update({ estado_cambiado_at: iso }).eq('id', id);
+    if (error) { alert('No se pudo mover el pedido: ' + error.message); return; }
+    p.estado_cambiado_at = iso;
+    renderCalendario();
+}
+
+function calCerrarPop() { document.getElementById('cal-pop')?.remove(); }
+function calAbrirPop(ev, id) {
+    ev.stopPropagation();
+    calCerrarPop();
+    const p = allPedidos.find(x => x.id === id);
+    if (!p) return;
+    const pop = document.createElement('div');
+    pop.id = 'cal-pop';
+    pop.className = 'cal-pop';
+    pop.onclick = e => e.stopPropagation();
+    const quieto = diasSinMovimiento(p);
+    pop.innerHTML = `
+        <h4>${esc(p.cliente_nombre || '—')}</h4>
+        <div class="cal-pop-desc">${esc(p.descripcion || '')}${quieto != null ? `<br><span style="color:var(--red)">Sin movimiento hace ${quieto} días</span>` : ''}</div>
+        <label>Estado</label>
+        <select id="cal-pop-estado">${ESTADOS.map(e => `<option value="${e.key}" ${p.estado === e.key ? 'selected' : ''}>${e.label}</option>`).join('')}</select>
+        <label>Fecha del estado</label>
+        <input type="date" id="cal-pop-fecha" value="${calFechaEstado(p) || ''}">
+        ${p.fecha_entrega ? `<div class="text-gray" style="font-size:12px;margin-top:8px">Entrega: ${badgeEntrega(p)}</div>` : ''}
+        <div class="cal-pop-btns">
+            <button class="filter-btn" onclick="calCerrarPop();editPedido('${p.id}')">Editar pedido</button>
+            <button class="filter-btn active" onclick="calGuardarPop('${p.id}')">Guardar</button>
+        </div>`;
+    document.body.appendChild(pop);
+    const r = ev.currentTarget.getBoundingClientRect();
+    const w = pop.offsetWidth, h = pop.offsetHeight;
+    pop.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+    pop.style.top = (r.bottom + h + 8 < window.innerHeight ? r.bottom + 4 : Math.max(8, r.top - h - 4)) + 'px';
+}
+async function calGuardarPop(id) {
+    const p = allPedidos.find(x => x.id === id);
+    if (!p) return;
+    const estado = document.getElementById('cal-pop-estado').value;
+    const dia = document.getElementById('cal-pop-fecha').value;
+    calCerrarPop();
+    if (estado !== p.estado) {
+        // Cambio de estado: si no tocó la fecha, queda hoy (como en la tabla); si eligió otra, se usa esa
+        const fechaOriginal = calFechaEstado(p);
+        await cambiarEstado(id, estado);
+        if (dia && dia !== fechaOriginal && dia !== calFechaKey(new Date())) await calCambiarFecha(id, dia);
+        showView('calendario');
+    } else if (dia) {
+        await calCambiarFecha(id, dia);
+    }
+}
+document.addEventListener('click', calCerrarPop);
+document.addEventListener('keydown', e => { if (e.key === 'Escape') calCerrarPop(); });
 
 // Campanita de notificación (al lado del nombre) cuando el pedido está "sin movimiento".
 function campanitaAlerta(p) {
