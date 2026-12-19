@@ -1818,9 +1818,29 @@
                             <span class="st-size-name">Mini</span>
                             <span class="st-size-dim">3 × 3 cm</span>
                         </button>
+                        <button class="st-size-btn" data-size="4×4 cm" onclick="stSelectSize(this)">
+                            <span class="st-size-name">4 × 4</span>
+                            <span class="st-size-dim">4 × 4 cm</span>
+                        </button>
                         <button class="st-size-btn st-size-btn--active" data-size="Chico (5×5 cm)" onclick="stSelectSize(this)">
                             <span class="st-size-name">Chico</span>
                             <span class="st-size-dim">5 × 5 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="6×6 cm" onclick="stSelectSize(this)">
+                            <span class="st-size-name">6 × 6</span>
+                            <span class="st-size-dim">6 × 6 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="7×7 cm" onclick="stSelectSize(this)">
+                            <span class="st-size-name">7 × 7</span>
+                            <span class="st-size-dim">7 × 7 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="8×8 cm" onclick="stSelectSize(this)">
+                            <span class="st-size-name">8 × 8</span>
+                            <span class="st-size-dim">8 × 8 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="9×9 cm" onclick="stSelectSize(this)">
+                            <span class="st-size-name">9 × 9</span>
+                            <span class="st-size-dim">9 × 9 cm</span>
                         </button>
                         <button class="st-size-btn" data-size="Mediano (10×10 cm)" onclick="stSelectSize(this)">
                             <span class="st-size-name">Mediano</span>
@@ -2066,9 +2086,29 @@
                             <span class="st-size-name">Mini</span>
                             <span class="st-size-dim">3 × 3 cm</span>
                         </button>
+                        <button class="st-size-btn" data-size="4×4 cm DTF" onclick="dtfSelectSize(this)">
+                            <span class="st-size-name">4 × 4</span>
+                            <span class="st-size-dim">4 × 4 cm</span>
+                        </button>
                         <button class="st-size-btn" data-size="Chico DTF (5×5 cm)" onclick="dtfSelectSize(this)">
                             <span class="st-size-name">Chico</span>
                             <span class="st-size-dim">5 × 5 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="6×6 cm DTF" onclick="dtfSelectSize(this)">
+                            <span class="st-size-name">6 × 6</span>
+                            <span class="st-size-dim">6 × 6 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="7×7 cm DTF" onclick="dtfSelectSize(this)">
+                            <span class="st-size-name">7 × 7</span>
+                            <span class="st-size-dim">7 × 7 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="8×8 cm DTF" onclick="dtfSelectSize(this)">
+                            <span class="st-size-name">8 × 8</span>
+                            <span class="st-size-dim">8 × 8 cm</span>
+                        </button>
+                        <button class="st-size-btn" data-size="9×9 cm DTF" onclick="dtfSelectSize(this)">
+                            <span class="st-size-name">9 × 9</span>
+                            <span class="st-size-dim">9 × 9 cm</span>
                         </button>
                         <button class="st-size-btn" data-size="Mediano DTF (10×10 cm)" onclick="dtfSelectSize(this)">
                             <span class="st-size-name">Mediano</span>
@@ -3686,7 +3726,7 @@ async function presuCopiar() {
 
 // Ítems del Cotizador → presupuesto del pedido (mismos textos que la cotización copiada)
 function cotizItemsParaPedido() {
-    const medida = s => (s.match(/\(([^)]+)\)/) || [, s])[1];
+    const medida = s => (s.match(/\d+×\d+ cm/) || [s])[0];
     const items = [];
     cotizadorPiezas.forEach(p => items.push({ c: '', d: `vinilo de ${p.ancho} × ${p.alto} cm`, p: p.venta }));
     cotizadorUVPiezas.forEach(p => items.push({ c: p.cantidad > 1 ? p.cantidad : '', d: `vinilo DTF de ${p.ancho} × ${p.alto} cm`, p: p.venta }));
@@ -4930,7 +4970,7 @@ function cotizFinalVaciar() {
 // Paquete por ítem = bolsita + tarjeta "gracias + QR reseña" (costo 18/11/2026):
 // chico = bolsa 8,5×11 $114 + tarjeta 7,9×10 $149 (6 por A4) = $263 · grande = bolsa 10,5×16 $206 + tarjeta 9,6×15 $202 (4 por A4) = $408
 // TIENE QUE SER IGUAL a BOLSA de la web (index.html y app.js).
-const ST_BOLSA = { "Mini (3×3 cm)": 263, "Chico (5×5 cm)": 263, "Mediano (10×10 cm)": 408, "Grande (15×15 cm)": 408 };
+const ST_BOLSA = { "Mini (3×3 cm)": 263, "4×4 cm": 263, "Chico (5×5 cm)": 263, "6×6 cm": 263, "7×7 cm": 263, "8×8 cm": 408, "9×9 cm": 408, "Mediano (10×10 cm)": 408, "Grande (15×15 cm)": 408 };
 
 // ─── AVISO DE MARGEN (Stickers y Stickers DTF) ───────────────────────────────
 // Los precios de estos dos cotizadores son las tablas fijas de la web. Para saber si siguen dejando margen,
@@ -5001,6 +5041,47 @@ const ST_DTF_PRICE_TABLE = {
         { qty: 50,  price: 84400 },
         { qty: 100, price: 163100 },
         { qty: 250, price: 379700 },
+    ],
+    // Medidas intermedias (19/12/2026): costo por sticker en la plancha 29×100 (5 mm) × multiplicador interpolado
+    // entre los tamaños vecinos; el mínimo es la primera cantidad que pasa los $4.800.
+    "4×4 cm DTF": [
+        { qty: 20 , price: 5000   },
+        { qty: 50 , price: 12400  },
+        { qty: 100, price: 22800  },
+        { qty: 200, price: 44400  },
+        { qty: 500, price: 106700 },
+    ],
+    "6×6 cm DTF": [
+        { qty: 9  , price: 5300   },
+        { qty: 20 , price: 11300  },
+        { qty: 50 , price: 28100  },
+        { qty: 100, price: 52100  },
+        { qty: 200, price: 101000 },
+        { qty: 500, price: 243600 },
+    ],
+    "7×7 cm DTF": [
+        { qty: 6  , price: 5400   },
+        { qty: 10 , price: 8900   },
+        { qty: 20 , price: 17100  },
+        { qty: 50 , price: 42200  },
+        { qty: 100, price: 79000  },
+        { qty: 250, price: 187900 },
+    ],
+    "8×8 cm DTF": [
+        { qty: 5  , price: 5200   },
+        { qty: 10 , price: 10400  },
+        { qty: 20 , price: 19800  },
+        { qty: 50 , price: 48600  },
+        { qty: 100, price: 91900  },
+        { qty: 250, price: 217100 },
+    ],
+    "9×9 cm DTF": [
+        { qty: 5  , price: 5700   },
+        { qty: 10 , price: 11200  },
+        { qty: 20 , price: 21400  },
+        { qty: 50 , price: 52000  },
+        { qty: 100, price: 99500  },
+        { qty: 250, price: 233300 },
     ],
 };
 
@@ -5099,6 +5180,48 @@ const ST_PRICE_TABLE = {
         { qty: 100, price: 87330,  list: 145370 },
         { qty: 200, price: 164470, list: 290740 },
         { qty: 500, price: 370080, list: 726840 },
+    ],
+    // Medidas intermedias (19/12/2026): costo Pampa por sticker (cuántos entran en 1 m² con 5 mm) × multiplicador.
+    // 4×4 = multiplicadores del 3×3/5×5; 6×6 a 9×9 = multiplicador interpolado entre el del 5×5 y el del 10×10.
+    "4×4 cm": [
+        { qty: 10 , price: 2040  , list: 2460 },
+        { qty: 20 , price: 3660  , list: 4930 },
+        { qty: 50 , price: 9130  , list: 12290 },
+        { qty: 100, price: 16800 , list: 24600 },
+        { qty: 200, price: 32740 , list: 49120 },
+        { qty: 500, price: 73780 , list: 122820 },
+    ],
+    "6×6 cm": [
+        { qty: 10 , price: 4210  , list: 5300 },
+        { qty: 20 , price: 7620  , list: 10600 },
+        { qty: 50 , price: 19020 , list: 26500 },
+        { qty: 100, price: 35190 , list: 52940 },
+        { qty: 200, price: 68190 , list: 105940 },
+        { qty: 500, price: 153610, list: 264910 },
+    ],
+    "7×7 cm": [
+        { qty: 10 , price: 5390  , list: 7070 },
+        { qty: 20 , price: 9820  , list: 14110 },
+        { qty: 50 , price: 24500 , list: 35280 },
+        { qty: 100, price: 45600 , list: 70430 },
+        { qty: 200, price: 87790 , list: 141090 },
+        { qty: 500, price: 197720, list: 352820 },
+    ],
+    "8×8 cm": [
+        { qty: 10 , price: 7220  , list: 9840 },
+        { qty: 20 , price: 13270 , list: 19680 },
+        { qty: 50 , price: 33070 , list: 49160 },
+        { qty: 100, price: 61950 , list: 98160 },
+        { qty: 200, price: 118450, list: 196710 },
+        { qty: 500, price: 266690, list: 491860 },
+    ],
+    "9×9 cm": [
+        { qty: 10 , price: 8370  , list: 11840 },
+        { qty: 20 , price: 15510 , list: 23700 },
+        { qty: 50 , price: 38630 , list: 59230 },
+        { qty: 100, price: 72850 , list: 118350 },
+        { qty: 200, price: 138270, list: 237020 },
+        { qty: 500, price: 311230, list: 592630 },
     ],
     "Grande (15×15 cm)": [
         { qty: 10,  price: 21730,  list: 32330 },
