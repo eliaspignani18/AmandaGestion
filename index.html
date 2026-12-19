@@ -452,6 +452,16 @@
         .pedido-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 20px 40px; align-items: start; }
         .pedido-cols > .form-grid { gap: 16px 20px; }
         .pedido-cols > .form-grid + .form-grid { border-left: 1px solid var(--gray-300); padding-left: 40px; }
+        .presu-wrap { margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--gray-300); }
+        .presu-cols { display: grid; grid-template-columns: 1.3fr 1fr; gap: 20px 40px; margin-top: 12px; align-items: start; }
+        .presu-head, .presu-row { display: grid; grid-template-columns: 84px 1fr 110px 52px 28px; gap: 8px; align-items: center; }
+        .presu-head { font-size: 11px; font-weight: 600; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+        .presu-row { margin-bottom: 6px; }
+        .presu-row input[type=checkbox] { width: 18px; height: 18px; justify-self: center; }
+        .presu-row.regalo input[type=text] { color: var(--gray-500); }
+        .presu-total { margin-top: 12px; font-size: 16px; text-align: right; }
+        .presu-aviso { margin-top: 8px; font-size: 13px; color: #ea580c; text-align: right; }
+        @media (max-width: 900px) { .presu-cols { grid-template-columns: 1fr; } }
         .pedido-col-title { font-size: 11px; font-weight: 700; color: var(--gray-500); text-transform: uppercase; letter-spacing: 0.08em; }
         .pedido-form .form-actions { margin-top: 24px; }
         @media (max-width: 1100px) {
@@ -1083,6 +1093,21 @@
 </div>
 
 <!-- MODAL: CONFIRMAR ACCIÓN -->
+<div class="modal-overlay" id="modal-pasar-pedido">
+    <div class="modal" style="max-width:460px">
+        <div class="modal-header">
+            <h3>Pasar la cotización a un pedido</h3>
+            <button class="close-btn" onclick="resolvePasarPedido(false)">×</button>
+        </div>
+        <p style="font-size:14px;color:var(--gray-500);margin-bottom:12px">Los ítems quedan en "Presupuesto para el cliente". Después tocá Guardar pedido.</p>
+        <select id="modal-pasar-select" style="width:100%;margin-bottom:24px"></select>
+        <div class="form-actions" style="margin-top:0">
+            <button class="btn btn-primary" onclick="resolvePasarPedido(true)">Pasar</button>
+            <button class="btn btn-ghost" onclick="resolvePasarPedido(false)">Cancelar</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal-overlay" id="modal-confirm">
     <div class="modal" style="max-width:400px">
         <div class="modal-header">
@@ -1412,7 +1437,7 @@
                     <div class="form-group">
                         <label>Nombre del cliente *</label>
                         <div class="ac-wrap">
-                            <input type="text" id="f-nombre" placeholder="Ej: Sofía Napoli" oninput="acBuscarCliente(this.value)" autocomplete="off">
+                            <input type="text" id="f-nombre" placeholder="Ej: Sofía Napoli" oninput="acBuscarCliente(this.value); presuActualizar()" autocomplete="off">
                             <div class="ac-dropdown" id="ac-dropdown"></div>
                         </div>
                     </div>
@@ -1434,7 +1459,7 @@
                     </div>
                     <div class="form-group">
                         <label>Estado</label>
-                        <select id="f-estado">
+                        <select id="f-estado" onchange="presuTipo(this.value === 'listo' || this.value === 'entregado' ? 'entrega' : 'presupuesto')">
                             <option value="recibido">Recibido</option>
                             <option value="diseno">En diseño</option>
                             <option value="espera_plotter">Esperando plotter (archivo listo)</option>
@@ -1448,7 +1473,7 @@
                     </div>
                     <div class="form-group">
                         <label>Precio al cliente ($)</label>
-                        <input type="number" id="f-precio" placeholder="0" step="1" min="0">
+                        <input type="number" id="f-precio" placeholder="0" step="1" min="0" oninput="presuActualizar()">
                     </div>
                     <div class="form-group">
                         <label>¿Cobrado?</label>
@@ -1541,6 +1566,29 @@
                     </div>
                 </div>
                 </div>
+
+                <!-- Presupuesto para el cliente: ítems (columna presupuesto, jsonb) + mensaje para copiar -->
+                <div class="presu-wrap">
+                    <div class="pedido-col-title">Presupuesto para el cliente</div>
+                    <div class="presu-cols">
+                        <div>
+                            <div class="presu-head"><span>Cant.</span><span>Qué es</span><span>Precio ($)</span><span title="Va de regalo: aparece en el mensaje pero no suma">Regalo</span><span></span></div>
+                            <div id="presu-items"></div>
+                            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:5px 12px;margin-top:8px" onclick="presuAgregar()">＋ Agregar ítem</button>
+                            <div class="presu-total">Total: <b id="presu-total">$0</b></div>
+                            <div id="presu-aviso-precio" class="presu-aviso" style="display:none"></div>
+                        </div>
+                        <div>
+                            <div style="display:flex;gap:8px;margin-bottom:8px">
+                                <button type="button" class="cobro-btn cobro-btn-active" id="presu-tipo-presupuesto" onclick="presuTipo('presupuesto')">Presupuesto</button>
+                                <button type="button" class="cobro-btn" id="presu-tipo-entrega" onclick="presuTipo('entrega')">Entrega / cobro</button>
+                            </div>
+                            <textarea id="presu-mensaje" style="min-height:260px;font-size:13px;width:100%;box-sizing:border-box;display:block" placeholder="Cargá ítems y acá aparece el mensaje para WhatsApp. Lo podés retocar antes de copiar."></textarea>
+                            <button type="button" class="btn btn-primary" id="presu-copiar-btn" style="margin-top:8px" onclick="presuCopiar()"><i data-lucide="copy"></i> Copiar mensaje</button>
+                        </div>
+                    </div>
+                </div>
+
                 <div class="form-actions">
                     <button class="btn btn-primary" id="btn-guardar" onclick="savePedido()">Guardar pedido</button>
                     <button class="btn btn-ghost" id="btn-cancelar" onclick="cancelForm()">Cancelar</button>
@@ -2221,6 +2269,7 @@
                 <span class="cf-barra-info" id="cf-barra-info"></span>
                 <span class="cf-barra-total" id="cf-barra-total"></span>
                 <button class="btn btn-ghost" onclick="document.getElementById('cotiz-final-wrap').scrollIntoView({behavior:'smooth'})">Ver detalle</button>
+                <button class="btn btn-ghost" onclick="cotizPasarAPedido()"><i data-lucide="clipboard-list"></i> Pasar al pedido</button>
                 <button class="btn btn-primary" onclick="cotizFinalCopiar()"><i data-lucide="copy"></i> Copiar</button>
             </div>
 
@@ -2312,7 +2361,8 @@
                     <!-- Totales combinados -->
                     <div id="cf-totales" style="padding:16px 24px;border-top:2px solid var(--gray-200);display:grid;grid-template-columns:repeat(3,1fr);gap:16px"></div>
 
-                    <div style="padding:0 24px 20px;display:flex;justify-content:flex-end">
+                    <div style="padding:0 24px 20px;display:flex;justify-content:flex-end;gap:8px">
+                        <button class="btn btn-ghost" onclick="cotizPasarAPedido()"><i data-lucide="clipboard-list"></i> Pasar al pedido</button>
                         <button class="btn btn-primary" id="cf-copiar-btn" onclick="cotizFinalCopiar()"><i data-lucide="copy"></i> Copiar cotización para cliente</button>
                     </div>
                 </div>
@@ -3349,6 +3399,7 @@ function resetForm() {
     seleccionarCobrador('Eli');
     seleccionarOrigen('');
     document.getElementById('cobrado-por-group').style.display = 'none';
+    presuSet([]);
 }
 
 const MATERIALES_RECIENTES = 5; // cuántos "últimos usados" se muestran arriba en el selector de material
@@ -3415,6 +3466,7 @@ function editPedido(id) {
     document.getElementById('f-costo-materiales').value     = p.costo_materiales != null ? p.costo_materiales : '';
     document.getElementById('f-largo-lamina').value         = p.largo_lamina_cm != null ? p.largo_lamina_cm : '';
     llenarSelectMaterial(p.material_tipo || '');
+    presuSet(p.presupuesto || []);
     document.getElementById('btn-delete').style.display = 'inline-flex';
 }
 
@@ -3483,6 +3535,10 @@ async function savePedido() {
     // Largo en el rollo: solo se manda si se cargó o si ya tenía valor (así no falla si la columna todavía no existe)
     const largoLam = parseFloat(document.getElementById('f-largo-lamina').value) || null;
     if (largoLam != null || previo?.largo_lamina_cm != null) payload.largo_lamina_cm = largoLam;
+    // Presupuesto: igual, solo si hay ítems o ya tenía (columna jsonb presupuesto)
+    const presu = presuItems.filter(it => String(it.d).trim() || parseFloat(it.p))
+        .map(it => ({ c: parseInt(it.c) || null, d: String(it.d).trim(), p: parseFloat(it.p) || 0, r: !!it.r }));
+    if (presu.length || previo?.presupuesto) payload.presupuesto = presu.length ? presu : null;
 
     const { error } = id
         ? await sb.from('pedidos').update(payload).eq('id', id)
@@ -3491,7 +3547,9 @@ async function savePedido() {
     setFormLoading(false);
 
     if (error) {
-        errEl.textContent = /largo_lamina_cm/.test(error.message || '')
+        errEl.textContent = /presupuesto/.test(error.message || '')
+            ? 'Falta crear la columna presupuesto (jsonb) en Supabase (pedidos). Sacá los ítems del presupuesto o creala.'
+            : /largo_lamina_cm/.test(error.message || '')
             ? 'Falta crear la columna largo_lamina_cm en Supabase (pedidos). Dejá el largo vacío o creala.'
             : /estado/.test(error.message || '') && payload.estado === 'espera_plotter'
             ? 'Supabase no acepta el estado "Esperando plotter" todavía (hay que sumarlo a la restricción de estado).'
@@ -3502,6 +3560,183 @@ async function savePedido() {
 
     await loadAll();
     showView('pedidos');
+}
+
+// ─── PRESUPUESTO PARA EL CLIENTE ─────────────────────────────────────────────
+// Ítems guardados en pedidos.presupuesto (jsonb): [{ c: cantidad, d: qué es, p: precio, r: regalo }]
+
+let presuItems = [];
+let presuTipoActual = 'presupuesto';
+let presuPrecioAuto = null; // último total copiado solo a "Precio al cliente" (lo sigue actualizando mientras se tipea)
+
+function presuSet(items) {
+    presuPrecioAuto = null;
+    presuItems = (items || []).map(i => ({ c: i.c ?? '', d: i.d || '', p: i.p ?? '', r: !!i.r }));
+    const est = document.getElementById('f-estado').value;
+    presuTipo(est === 'listo' || est === 'entregado' ? 'entrega' : 'presupuesto');
+    presuRender();
+}
+
+function presuRender() {
+    document.getElementById('presu-items').innerHTML = presuItems.map((it, i) => `
+        <div class="presu-row${it.r ? ' regalo' : ''}">
+            <input type="number" min="0" step="1" placeholder="—" value="${esc(String(it.c))}" oninput="presuCampo(${i},'c',this.value)">
+            <input type="text" placeholder="Ej: stickers de vinilo de 5×5 cm" value="${esc(it.d)}" oninput="presuCampo(${i},'d',this.value)">
+            <input type="number" min="0" step="1" placeholder="0" value="${esc(String(it.p))}" oninput="presuCampo(${i},'p',this.value)">
+            <input type="checkbox" ${it.r ? 'checked' : ''} onchange="presuCampo(${i},'r',this.checked); presuRender()" title="De regalo">
+            <button type="button" class="delete-row-btn" onclick="presuQuitar(${i})" title="Quitar"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="1" y1="1" x2="13" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+        </div>`).join('');
+    presuActualizar();
+}
+
+function presuCampo(i, campo, valor) {
+    presuItems[i][campo] = valor;
+    presuActualizar();
+}
+
+function presuAgregar() {
+    presuItems.push({ c: '', d: '', p: '', r: false });
+    presuRender();
+    const filas = document.querySelectorAll('#presu-items .presu-row');
+    filas[filas.length - 1]?.querySelector('input[type=text]')?.focus();
+}
+
+function presuQuitar(i) {
+    presuItems.splice(i, 1);
+    presuRender();
+}
+
+function presuTotal() {
+    return presuItems.filter(it => !it.r).reduce((s, it) => s + (parseFloat(it.p) || 0), 0);
+}
+
+function presuTipo(tipo) {
+    presuTipoActual = tipo;
+    document.getElementById('presu-tipo-presupuesto').classList.toggle('cobro-btn-active', tipo === 'presupuesto');
+    document.getElementById('presu-tipo-entrega').classList.toggle('cobro-btn-active', tipo === 'entrega');
+    presuActualizar();
+}
+
+// Total, aviso si no coincide con "Precio al cliente" y mensaje
+function presuActualizar() {
+    const total = presuTotal();
+    document.getElementById('presu-total').textContent = formatPeso(total);
+    const precioEl = document.getElementById('f-precio');
+    const aviso = document.getElementById('presu-aviso-precio');
+    // Si el precio está vacío o lo puso el presupuesto, sigue al total
+    if (total > 0 && (!precioEl.value || (presuPrecioAuto !== null && parseFloat(precioEl.value) === presuPrecioAuto))) {
+        precioEl.value = total;
+        presuPrecioAuto = total;
+    }
+    const precio = parseFloat(precioEl.value) || 0;
+    if (total > 0 && precio && precio !== total) {
+        aviso.innerHTML = `El precio al cliente dice ${formatPeso(precio)}. <a href="#" onclick="document.getElementById('f-precio').value=${total}; presuActualizar(); return false">Usar ${formatPeso(total)}</a>`;
+        aviso.style.display = 'block';
+    } else {
+        aviso.style.display = 'none';
+    }
+    document.getElementById('presu-mensaje').value = presuMensaje();
+}
+
+function presuLineaItem(it) {
+    const c = String(it.c || '').trim();
+    return `${c ? c + ' ' : ''}${it.d.trim()}`;
+}
+
+function presuJuntar(lista) {
+    return lista.length > 1 ? lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1] : (lista[0] || '');
+}
+
+function presuMensaje() {
+    const cobrados = presuItems.filter(it => !it.r && it.d.trim());
+    const regalos  = presuItems.filter(it => it.r && it.d.trim());
+    if (!cobrados.length && !regalos.length) return '';
+    const nombre = (document.getElementById('f-nombre').value || '').trim().split(/\s+/)[0];
+    const hola = `¡Hola${nombre ? ' ' + nombre : ''}! 😊`;
+    const detalle = cobrados.map(it => `• ${presuLineaItem(it)}: ${formatPeso(parseFloat(it.p) || 0)}`).join('\n');
+    const total = `*Total: ${formatPeso(presuTotal())}*`;
+    const plural = regalos.length > 1 || (parseInt(regalos[0]?.c) || 1) > 1;
+    const regalo = regalos.length
+        ? `\n\n${presuJuntar(regalos.map(presuLineaItem)).replace(/^./, ch => ch.toUpperCase())} ${plural ? 'van' : 'va'} de regalo 🎁`
+        : '';
+    if (presuTipoActual === 'entrega') {
+        return `${hola} Espero que te guste mucho tu pedido ✨\n\nTe paso el detalle:\n${detalle}\n\n${total}${regalo}\n\nCualquier cosa me avisás. ¡Y si a alguien le gusta, pasale nuestro contacto! 💜`;
+    }
+    return `${hola} Te paso el presupuesto:\n\n${detalle}\n\n${total}${regalo}\n\nCualquier duda me avisás 💜`;
+}
+
+async function presuCopiar() {
+    const texto = document.getElementById('presu-mensaje').value;
+    if (!texto.trim()) return;
+    const btn = document.getElementById('presu-copiar-btn');
+    try {
+        await navigator.clipboard.writeText(texto);
+        btn.innerHTML = '<i data-lucide="check"></i> Copiado';
+        btn.style.background = '#16a34a';
+    } catch {
+        btn.innerHTML = '<i data-lucide="copy"></i> Error al copiar';
+    }
+    lucide.createIcons({ nodes: [btn] });
+    setTimeout(() => {
+        btn.innerHTML = '<i data-lucide="copy"></i> Copiar mensaje';
+        btn.style.background = '';
+        lucide.createIcons({ nodes: [btn] });
+    }, 2000);
+}
+
+// Ítems del Cotizador → presupuesto del pedido (mismos textos que la cotización copiada)
+function cotizItemsParaPedido() {
+    const medida = s => (s.match(/\(([^)]+)\)/) || [, s])[1];
+    const items = [];
+    cotizadorPiezas.forEach(p => items.push({ c: '', d: `vinilo de ${p.ancho} × ${p.alto} cm`, p: p.venta }));
+    cotizadorUVPiezas.forEach(p => items.push({ c: p.cantidad > 1 ? p.cantidad : '', d: `vinilo DTF de ${p.ancho} × ${p.alto} cm`, p: p.venta }));
+    cotizadorTXPiezas.forEach(p => items.push({ c: p.cantidad, d: `${p.cantidad > 1 ? 'estampas' : 'estampa'} DTF${p.nombre ? ' ' + p.nombre.toLowerCase() : ''} de ${p.ancho} × ${p.alto} cm`, p: p.venta }));
+    dtfCart.forEach(it => items.push({ c: it.qty, d: `stickers DTF de ${medida(it.size)}`, p: dtfCalcPrice(it.size, it.qty).total }));
+    stCart.forEach(it => {
+        const mat = it.material === 'holografico' ? ' holográfico' : it.material === 'laca' ? ' con laca sectorizada' : '';
+        items.push({ c: it.qty, d: `stickers de vinilo${mat} de ${medida(it.size)}`, p: stCalcPrice(it.size, it.qty, it.material).total });
+    });
+    cotizadorTarjetasPiezas.forEach(p => items.push({ c: p.qty, d: `tarjetas personalizadas${p.dobleFaz ? ' (doble faz)' : ''}`, p: p.venta }));
+    cotizadorFolletosPiezas.forEach(p => items.push({ c: p.qty, d: 'folletos 10 × 15 cm en papel fotográfico 115 g', p: p.venta }));
+    const subtotal = items.reduce((s, it) => s + (it.p || 0), 0);
+    const cargo = cargoPedido(subtotal);
+    if (cargo > 0) items.push({ c: '', d: 'Preparación del pedido', p: cargo });
+    return items.map(it => ({ ...it, p: Math.round(it.p), r: false }));
+}
+
+let _pasarPedidoResolve = null;
+
+async function cotizPasarAPedido() {
+    const items = cotizItemsParaPedido();
+    if (!items.length) return;
+    const titulo = (document.getElementById('cotiz-titulo').value || '').trim();
+    const activos = allPedidos.filter(p => p.estado !== 'entregado');
+    const sel = document.getElementById('modal-pasar-select');
+    const norm = s => (s || '').toLowerCase().trim();
+    const match = titulo ? activos.find(p => norm(p.cliente_nombre) === norm(titulo)) : null;
+    sel.innerHTML = '<option value="">＋ Pedido nuevo</option>' + activos.map(p =>
+        `<option value="${p.id}"${match && match.id === p.id ? ' selected' : ''}>${esc(p.cliente_nombre || '')} — ${esc((p.descripcion || '').slice(0, 50))}</option>`).join('');
+    document.getElementById('modal-pasar-pedido').classList.add('open');
+    const elegido = await new Promise(resolve => { _pasarPedidoResolve = resolve; });
+    if (elegido === null) return;
+    if (elegido) {
+        const p = allPedidos.find(x => x.id === elegido);
+        editPedido(elegido);
+        const previos = (p && p.presupuesto) || [];
+        if (previos.length && !await confirmModal('Este pedido ya tiene un presupuesto cargado. ¿Lo reemplazo por lo del cotizador?', 'Reemplazar', 'btn-primary')) return;
+        presuSet(items);
+    } else {
+        showView('nuevo');
+        if (titulo) document.getElementById('f-nombre').value = titulo;
+        presuSet(items);
+    }
+    document.querySelector('.presu-wrap').scrollIntoView({ behavior: 'smooth' });
+}
+
+function resolvePasarPedido(ok) {
+    document.getElementById('modal-pasar-pedido').classList.remove('open');
+    const val = ok ? document.getElementById('modal-pasar-select').value : null;
+    if (_pasarPedidoResolve) { _pasarPedidoResolve(val); _pasarPedidoResolve = null; }
 }
 
 async function deletePedido() {

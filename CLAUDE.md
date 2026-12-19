@@ -59,6 +59,7 @@ Datos del cliente / pedido:
 - `estado_cambiado_at` — cuándo cambió el estado por última vez (lo completa el front en `cambiarEstado` y en `savePedido` si es nuevo o cambió el estado). Se usa para la alerta "sin movimiento" (`diasSinMovimiento`, campanita al lado del cliente): no entregado y (a) estado quieto 5 días o más, o (b) entrega en 3 días o menos (o vencida) y estado quieto 3 días o más. Si es null, se toma la fecha de carga.
 - `cargado_por` — Eli o Sofi (quién lo cargó)
 - `origen`, `tipo_producto`
+- `presupuesto` (jsonb) — ítems del "Presupuesto para el cliente": `[{c: cantidad, d: qué es, p: precio, r: regalo}]`. Arma el mensaje de WhatsApp (presupuesto / entrega) en el formulario del pedido; el Cotizador lo llena con "Pasar al pedido". Solo se manda si hay ítems (no falla si la columna no existe).
 
 Datos para costo y producción:
 - `cantidad`, `ancho_cm`, `alto_cm`
