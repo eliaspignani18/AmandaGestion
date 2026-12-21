@@ -2702,8 +2702,11 @@
             </div>
             <div class="cards-grid" id="muestras-resumen" style="margin-bottom:20px"></div>
             <div class="pipeline" id="muestras-rubros-wrap" style="margin-bottom:20px">
-                <div class="pipeline-title">Por rubro</div>
-                <div id="muestras-rubros"></div>
+                <div class="pipeline-title" onclick="toggleRubros()" style="cursor:pointer;display:flex;justify-content:space-between;align-items:center;user-select:none;margin-bottom:0">
+                    <span>Por rubro <span id="muestras-rubros-resumen" style="text-transform:none;letter-spacing:0;font-weight:500;color:var(--gray-500)"></span></span>
+                    <span id="muestras-rubros-flecha" style="font-size:12px;transition:transform .2s">▼</span>
+                </div>
+                <div id="muestras-rubros" style="margin-top:12px"></div>
             </div>
             <div class="table-wrap">
                 <div id="muestras-table"></div>
@@ -6137,6 +6140,8 @@ function renderMuestras() {
             <div class="t"><b>${esc(k.charAt(0).toUpperCase() + k.slice(1))}</b><span>${r.n} mandada${r.n !== 1 ? 's' : ''} · ${r.resp} respondieron · ${r.compro} compraron</span></div>
             <div class="m">${Math.round(r.resp / r.n * 100)}%<small>responden</small></div>
         </div>`).join('');
+    document.getElementById('muestras-rubros-resumen').textContent = rubros.length ? `· ${rubros.length} rubro${rubros.length !== 1 ? 's' : ''}` : '';
+    aplicarRubrosPlegado();
     document.getElementById('mu-rubros').innerHTML = Object.keys(rub).filter(k => k !== 'sin rubro').map(k => `<option value="${esc(k)}">`).join('');
 
     const el = document.getElementById('muestras-table');
@@ -6160,6 +6165,17 @@ function renderMuestras() {
                 <td><button class="delete-row-btn" onclick="borrarMuestra('${m.id}')" title="Eliminar"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="1" y1="1" x2="13" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></button></td>
                 <td><button class="delete-row-btn" onclick="abrirMuestra('${m.id}')" title="Editar" style="opacity:0.4;filter:none"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9.5 2.5l2 2L4 12H2v-2L9.5 2.5z" style="stroke:var(--black)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
             </tr>`; }).join('')}</tbody></table>`;
+}
+
+// "Por rubro" se puede plegar; se recuerda en este navegador (abierto por defecto)
+function aplicarRubrosPlegado() {
+    const plegado = localStorage.getItem('amg_rubros_plegado') === '1';
+    document.getElementById('muestras-rubros').style.display = plegado ? 'none' : '';
+    document.getElementById('muestras-rubros-flecha').style.transform = plegado ? 'rotate(-90deg)' : '';
+}
+function toggleRubros() {
+    localStorage.setItem('amg_rubros_plegado', localStorage.getItem('amg_rubros_plegado') === '1' ? '0' : '1');
+    aplicarRubrosPlegado();
 }
 
 function abrirMuestra(id) {
