@@ -1277,6 +1277,7 @@
                 </div>
             </div>
 
+            <div id="dashboard-meta"></div>
             <div id="dashboard-cola"></div>
             <div id="dashboard-entregas"></div>
             <div id="dashboard-tareas"></div>
@@ -3045,6 +3046,7 @@ function renderDashboard() {
     const saldo        = totalCobrado - totalGastos;
 
     const M = hideMontos ? '$***' : null;
+    renderDashboardMeta();
     document.getElementById('stat-activos').textContent  = activos.length;
     document.getElementById('stat-acobrar').textContent  = M || formatPeso(aCobrar);
     document.getElementById('stat-cobrado').textContent  = M || formatPeso(totalCobrado);
@@ -3403,32 +3405,63 @@ function renderExtrasEstadisticas(pedidos) {
             </div>`).join('')
         : '<div class="est-vacio">Sin gastos de más en el período. Se cargan al pasar un pedido a Entregado.</div>';
 
-    // Meta del mes (siempre el mes en curso), sobre la ganancia neta: cobrado − gastos, igual que la tarjeta "Ganancia neta"
-    const now = new Date();
-    const delMesActual = d => d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
-    const pedMes = allPedidos.filter(p => delMesActual(new Date(p.created_at)));
-    const vendidoMesTotal = pedMes.reduce((s, p) => s + (p.precio_cliente || 0), 0);
-    const cobradoMes = pedMes.filter(p => p.cobrado).reduce((s, p) => s + (p.precio_cliente || 0), 0);
-    const gastosMes = allGastos.filter(g => delMesActual(fechaLocal(g.fecha))).reduce((s, g) => s + (g.monto || 0), 0);
-    const netoMes = cobradoMes - gastosMes;
+    // Meta del mes (siempre el mes en curso)
     const metaEl = document.getElementById('est-meta'), barra = document.getElementById('est-meta-barra'), ritmo = document.getElementById('est-meta-ritmo');
-    if (metaMensual) {
-        const diasMes = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-        const esperado = metaMensual * now.getDate() / diasMes;
-        const pct = Math.round(netoMes / metaMensual * 100);
-        metaEl.textContent = Math.max(pct, 0) + '%';
-        metaEl.className = 'card-value' + (netoMes >= esperado ? ' green' : ' orange');
-        barra.style.width = Math.min(Math.max(pct, 0), 100) + '%';
-        ritmo.style.display = ''; ritmo.style.left = Math.min(esperado / metaMensual * 100, 100) + '%';
-        const dif = netoMes - esperado;
-        const faltaCobrar = vendidoMesTotal - cobradoMes;
-        document.getElementById('est-meta-sub').innerHTML = `Te quedan ${plata(netoMes)} de ${plata(metaMensual)} · `
-            + (netoMes >= metaMensual ? '¡meta cumplida!' : dif >= 0 ? `vas ${plata(Math.round(dif))} adelantado` : `vas ${plata(Math.round(-dif))} atrasado para hoy`)
-            + `<br>Vendido ${plata(vendidoMesTotal)}${faltaCobrar > 0 ? ` · falta cobrar ${plata(faltaCobrar)}` : ''}`;
+    const m = metaDelMes();
+    if (m) {
+        metaEl.textContent = Math.max(m.pct, 0) + '%';
+        metaEl.className = 'card-value' + (m.vaBien ? ' green' : ' orange');
+        barra.style.width = m.ancho + '%';
+        ritmo.style.display = ''; ritmo.style.left = m.ritmo + '%';
+        document.getElementById('est-meta-sub').innerHTML = `Te quedan ${plata(m.neto)} de ${plata(metaMensual)} · ${m.estado}`
+            + `<br>Vendido ${plata(m.vendido)}${m.faltaCobrar > 0 ? ` · falta cobrar ${plata(m.faltaCobrar)}` : ''}`;
     } else {
         metaEl.textContent = '—'; metaEl.className = 'card-value'; barra.style.width = '0'; ritmo.style.display = 'none';
         document.getElementById('est-meta-sub').textContent = 'Tocá "editar" para poner cuánta ganancia neta querés por mes';
     }
+}
+
+// Meta del mes en curso sobre la ganancia neta (cobrado − gastos del mes, igual que la tarjeta "Ganancia neta").
+// La usan Estadísticas y el Dashboard. null si no hay meta.
+function metaDelMes() {
+    if (!metaMensual) return null;
+    const now = new Date();
+    const delMesActual = d => d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    const pedMes = allPedidos.filter(p => delMesActual(new Date(p.created_at)));
+    const vendido = pedMes.reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const cobrado = pedMes.filter(p => p.cobrado).reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const gastos = allGastos.filter(g => delMesActual(fechaLocal(g.fecha))).reduce((s, g) => s + (g.monto || 0), 0);
+    const neto = cobrado - gastos;
+    const diasMes = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const esperado = metaMensual * now.getDate() / diasMes;
+    const pct = Math.round(neto / metaMensual * 100);
+    const dif = neto - esperado;
+    const plata = n => formatPeso(n);
+    return {
+        neto, vendido, cobrado, faltaCobrar: vendido - cobrado, pct, vaBien: neto >= esperado,
+        ancho: Math.min(Math.max(pct, 0), 100), ritmo: Math.min(esperado / metaMensual * 100, 100),
+        estado: neto >= metaMensual ? '¡meta cumplida!' : dif >= 0 ? `vas ${plata(Math.round(dif))} adelantado` : `vas ${plata(Math.round(-dif))} atrasado para hoy`,
+    };
+}
+
+function renderDashboardMeta() {
+    const el = document.getElementById('dashboard-meta');
+    if (!el) return;
+    const m = metaDelMes();
+    if (!m) { el.innerHTML = ''; return; }
+    const oculto = typeof hideMontos !== 'undefined' && hideMontos;
+    const P = n => oculto ? '$***' : formatPeso(n);
+    el.innerHTML = `<div class="card" style="margin-bottom:20px;cursor:pointer" onclick="showView('estadisticas')" title="Ver Estadísticas">
+        <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
+            <div class="card-label" style="margin:0">Meta del mes (ganancia neta)</div>
+            <div style="font-size:13px;color:var(--gray-500)">Te quedan <b>${P(m.neto)}</b> de ${P(metaMensual)} · <span style="color:${m.vaBien ? '#16a34a' : '#ea580c'};font-weight:600">${oculto ? (m.vaBien ? 'vas bien' : 'vas atrasado') : m.estado}</span></div>
+        </div>
+        <div style="position:relative;height:8px;background:var(--gray-100);border-radius:4px;margin-top:10px">
+            <div style="height:100%;width:${m.ancho}%;background:${m.vaBien ? '#16a34a' : 'var(--yellow-dark)'};border-radius:4px"></div>
+            <div title="Dónde deberías estar hoy" style="position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--black);left:${m.ritmo}%"></div>
+        </div>
+        ${m.faltaCobrar > 0 ? `<div class="est-sub" style="margin-top:8px">Falta cobrar ${P(m.faltaCobrar)} de este mes</div>` : ''}
+    </div>`;
 }
 
 // Fecha de un gasto ('YYYY-MM-DD') como fecha local, para que el día 1 no caiga en el mes anterior.
@@ -4072,6 +4105,9 @@ function presuJuntar(lista) {
     return lista.length > 1 ? lista.slice(0, -1).join(', ') + ' y ' + lista[lista.length - 1] : (lista[0] || '');
 }
 
+// Link de "Pedir reseñas" del Perfil de Empresa de Google (g.page/r/...). Vacío = el mensaje pide solo la recomendación.
+const LINK_RESENA_GOOGLE = 'https://share.google/NvRn0dSthwcX97NVB';
+
 function presuMensaje() {
     const cobrados = presuItems.filter(it => !it.r && it.d.trim());
     const regalos  = presuItems.filter(it => it.r && it.d.trim());
@@ -4085,7 +4121,10 @@ function presuMensaje() {
         ? `\n\n${presuJuntar(regalos.map(presuLineaItem)).replace(/^./, ch => ch.toUpperCase())} ${plural ? 'van' : 'va'} de regalo 🎁`
         : '';
     if (presuTipoActual === 'entrega') {
-        return `${hola} Espero que te guste mucho tu pedido ✨\n\nTe paso el detalle:\n${detalle}\n\n${total}${regalo}\n\nCualquier cosa me avisás. ¡Y si a alguien le gusta, pasale nuestro contacto! 💜`;
+        const resena = LINK_RESENA_GOOGLE
+            ? `Si te gustó, nos ayudás un montón dejándonos una reseña en Google ⭐ ${LINK_RESENA_GOOGLE}\n¡Y si a alguien le gusta, pasale nuestro contacto! 💜`
+            : `Si te gustó, nos ayudás un montón recomendándonos: ¡pasale nuestro contacto a quien le guste! 💜`;
+        return `${hola} Espero que te guste mucho tu pedido ✨\n\nTe paso el detalle:\n${detalle}\n\n${total}${regalo}\n\nCualquier cosa me avisás.\n${resena}`;
     }
     return `${hola} Te paso el presupuesto:\n\n${detalle}\n\n${total}${regalo}\n\nCualquier duda me avisás 💜`;
 }
