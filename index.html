@@ -1179,6 +1179,33 @@
     </div>
 </div>
 
+<!-- MODAL: MUESTRA A MEDIDA -->
+<div class="modal-overlay" id="modal-muestra">
+    <div class="modal" style="max-width:480px">
+        <div class="modal-header">
+            <h3 id="muestra-titulo">Nueva muestra</h3>
+            <button class="close-btn" onclick="cerrarMuestra()">×</button>
+        </div>
+        <input type="hidden" id="mu-id">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="form-group"><label>Negocio *</label><input type="text" id="mu-negocio" placeholder="ej: Rovi Propiedades"></div>
+            <div class="form-group"><label>Rubro</label><input type="text" id="mu-rubro" list="mu-rubros" placeholder="ej: inmobiliaria"><datalist id="mu-rubros"></datalist></div>
+            <div class="form-group"><label>Contacto</label><input type="text" id="mu-contacto" placeholder="@instagram o WhatsApp"></div>
+            <div class="form-group"><label>Fecha de envío</label><input type="date" id="mu-fecha"></div>
+        </div>
+        <div class="form-group"><label>Qué le mandaste</label><input type="text" id="mu-que" placeholder="ej: 3 diseños de calendario A4 con su logo"></div>
+        <div class="form-group"><label>Estado</label>
+            <select id="mu-estado"><option value="enviada">Enviada</option><option value="respondio">Respondió</option><option value="compro">Compró</option><option value="no">No</option></select>
+        </div>
+        <div class="form-group"><label>Notas</label><input type="text" id="mu-notas" placeholder="qué dijo, precio que se pasó…"></div>
+        <div id="mu-error" class="form-error" style="display:none"></div>
+        <div class="form-actions" style="margin-top:20px">
+            <button class="btn btn-primary" onclick="guardarMuestra()">Guardar</button>
+            <button class="btn btn-ghost" onclick="cerrarMuestra()">Cancelar</button>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL: QUIEN PAGÓ -->
 <div class="modal-overlay" id="modal-quien-pago">
     <div class="modal" style="max-width:320px">
@@ -1250,6 +1277,7 @@
                 <button class="nav-btn nav-parent" data-group="clientes" onclick="navGroupClick('clientes')"><i data-lucide="users"></i> Clientes<i data-lucide="chevron-right" class="nav-chevron"></i></button>
                 <div class="nav-sub" id="group-clientes">
                     <button class="nav-btn nav-child" data-view="nuevo-cliente" onclick="showView('nuevo-cliente')"><i data-lucide="plus-circle"></i> Nuevo cliente</button>
+                    <button class="nav-btn nav-child" data-view="muestras" onclick="showView('muestras')"><i data-lucide="send"></i> Muestras a medida</button>
                 </div>
             </div>
 
@@ -1576,6 +1604,10 @@
                             <button type="button" class="cobro-btn cobro-btn-active" id="cobrado-btn-no" onclick="seleccionarCobrado('false')">No cobrado</button>
                             <button type="button" class="cobro-btn" id="cobrado-btn-si" onclick="seleccionarCobrado('true')">Cobrado ✓</button>
                         </div>
+                    </div>
+                    <div class="form-group" id="sena-group">
+                        <label>Seña ($)</label>
+                        <input type="number" id="f-sena" placeholder="—" step="1" min="0">
                     </div>
                     <div class="form-group" id="cobrado-por-group" style="display:none">
                         <label>¿Quién cobró?</label>
@@ -2662,6 +2694,22 @@
             </div>
         </div>
 
+        <!-- MUESTRAS A MEDIDA (tabla muestras): una por semana a un negocio de Rosario -->
+        <div id="view-muestras" class="view">
+            <div class="view-header">
+                <h2>Muestras a medida</h2>
+                <button class="btn btn-yellow" onclick="abrirMuestra()">＋ Nueva muestra</button>
+            </div>
+            <div class="cards-grid" id="muestras-resumen" style="margin-bottom:20px"></div>
+            <div class="pipeline" id="muestras-rubros-wrap" style="margin-bottom:20px">
+                <div class="pipeline-title">Por rubro</div>
+                <div id="muestras-rubros"></div>
+            </div>
+            <div class="table-wrap">
+                <div id="muestras-table"></div>
+            </div>
+        </div>
+
         <!-- NUEVO / EDITAR CLIENTE -->
         <div id="view-nuevo-cliente" class="view">
             <div class="view-header">
@@ -2933,7 +2981,7 @@ const NAV_GROUPS = {
     gastos: 'gastos',   'nuevo-gasto': 'gastos',
     'envios-plotter': 'envios-plotter', 'nuevo-envio': 'envios-plotter', 'cola-plotter': 'envios-plotter', 'precios-plotter': 'envios-plotter',
     stock: 'stock',     'nuevo-stock': 'stock',
-    clientes: 'clientes', 'nuevo-cliente': 'clientes',
+    clientes: 'clientes', 'nuevo-cliente': 'clientes', muestras: 'clientes',
 };
 
 function navGroupClick(groupName) {
@@ -2971,6 +3019,7 @@ function showView(name) {
     if (name === 'clientes')        renderClientesTable();
     if (name === 'nuevo-cliente')   resetClienteForm();
     if (name === 'ideas')           renderIdeas();
+    if (name === 'muestras')        loadMuestras();
     if (name === 'tareas')          renderTareas();
     if (name === 'estadisticas')    renderEstadisticas();
     if (name === 'calendario')      renderCalendario();
@@ -3036,12 +3085,14 @@ function toggleHideMontos() {
     renderDashboard();
 }
 
+// Plata ya recibida de un pedido: todo si está cobrado, si no la seña. Lo que debe: el resto.
+function cobradoDe(p) { return p.cobrado ? (p.precio_cliente || 0) : Math.min(p.sena || 0, p.precio_cliente || 0); }
+function debeDe(p)    { return p.cobrado ? 0 : Math.max((p.precio_cliente || 0) - (p.sena || 0), 0); }
+
 function renderDashboard() {
     const activos      = allPedidos.filter(p => p.estado !== 'entregado');
-    const aCobrar      = allPedidos.filter(p => !p.cobrado)
-                                   .reduce((s, p) => s + (p.precio_cliente || 0), 0);
-    const totalCobrado = allPedidos.filter(p => p.cobrado)
-                                   .reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const aCobrar      = allPedidos.reduce((s, p) => s + debeDe(p), 0);
+    const totalCobrado = allPedidos.reduce((s, p) => s + cobradoDe(p), 0);
     const totalGastos  = allGastos.reduce((s, g) => s + (g.monto || 0), 0);
     const saldo        = totalCobrado - totalGastos;
 
@@ -3323,9 +3374,9 @@ function renderExtrasEstadisticas(pedidos) {
         ? `${cliVuelta.size} de ${cliPer.size} clientes ya habían comprado antes` : 'Sin pedidos en el período';
 
     // Por cobrar (siempre todo, no depende del período)
-    const sinCobrar = allPedidos.filter(p => !p.cobrado && (p.precio_cliente || 0) > 0)
+    const sinCobrar = allPedidos.filter(p => debeDe(p) > 0)
         .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
-    const totalSinCobrar = sinCobrar.reduce((s, p) => s + p.precio_cliente, 0);
+    const totalSinCobrar = sinCobrar.reduce((s, p) => s + debeDe(p), 0);
     document.getElementById('est-porcobrar').textContent = plata(totalSinCobrar);
     document.getElementById('est-porcobrar-sub').textContent = sinCobrar.length
         ? `${sinCobrar.length} pedido${sinCobrar.length !== 1 ? 's' : ''} · el más viejo de hace ${diasDesde(sinCobrar[0].created_at)} días` : 'Todo cobrado 🎉';
@@ -3334,7 +3385,7 @@ function renderExtrasEstadisticas(pedidos) {
             const dias = diasDesde(p.created_at);
             return `<div class="est-fila" onclick="editPedido('${p.id}')">
                 <div class="t"><b>${esc(p.cliente_nombre || 'Sin nombre')}</b><span>${esc(p.descripcion || '')}</span></div>
-                <div class="m">${plata(p.precio_cliente)}<small style="${dias > 30 ? 'color:var(--red);font-weight:700' : ''}">hace ${dias} días</small></div>
+                <div class="m">${plata(debeDe(p))}<small style="${dias > 30 ? 'color:var(--red);font-weight:700' : ''}">${p.sena > 0 ? `señó ${plata(p.sena)} · ` : ''}hace ${dias} días</small></div>
             </div>`; }).join('') + (sinCobrar.length > 8 ? `<div class="est-sub" style="padding:8px 6px">y ${sinCobrar.length - 8} más</div>` : '')
         : '<div class="est-vacio">No hay nada pendiente de cobro</div>';
 
@@ -3429,7 +3480,7 @@ function metaDelMes() {
     const delMesActual = d => d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
     const pedMes = allPedidos.filter(p => delMesActual(new Date(p.created_at)));
     const vendido = pedMes.reduce((s, p) => s + (p.precio_cliente || 0), 0);
-    const cobrado = pedMes.filter(p => p.cobrado).reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const cobrado = pedMes.reduce((s, p) => s + cobradoDe(p), 0);
     const gastos = allGastos.filter(g => delMesActual(fechaLocal(g.fecha))).reduce((s, g) => s + (g.monto || 0), 0);
     const neto = cobrado - gastos;
     const diasMes = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
@@ -3497,7 +3548,7 @@ function renderVentasMesAMes() {
         const vuelven = [...clis].filter(k => prim[k] < inicio).length;
         const conCosto = ps.filter(p => costoPedido(p).tiene && (p.precio_cliente || 0) > 0);
         const gan = conCosto.reduce((s, p) => { const c = costoPedido(p); return s + p.precio_cliente - c.mat - c.mo - c.extra; }, 0);
-        meses.push({ y, m, ventas: vendido(ps), cobrado: vendido(ps.filter(p => p.cobrado)), pedidos: ps.length,
+        meses.push({ y, m, ventas: vendido(ps), cobrado: ps.reduce((s, p) => s + cobradoDe(p), 0), pedidos: ps.length,
                      gastos: gs.reduce((s, g) => s + (g.monto || 0), 0), actual: y === now.getFullYear() && m === now.getMonth(),
                      nuevos: clis.size - vuelven, vuelven, gan, conCosto: conCosto.length });
     }
@@ -3556,7 +3607,7 @@ function renderEstadisticas() {
     const gastos  = filtrarPorPeriodo(allGastos, 'fecha');
 
     // Cards
-    const facturacion = pedidos.filter(p => p.cobrado).reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const facturacion = pedidos.reduce((s, p) => s + cobradoDe(p), 0);
     const totalGastos = gastos.reduce((s, g) => s + (g.monto || 0), 0);
     const ganancia    = facturacion - totalGastos;
 
@@ -3684,7 +3735,7 @@ function buildTable(pedidos, hidePrices = false) {
                         <td>
                             ${p.cobrado
                                 ? `<span class="cobro-cobrado">✓ ${esc(p.cobrado_por || 'Sí')}<button class="cobro-deshacer" onclick="desmarcarCobrado('${p.id}')" title="Desmarcar">×</button></span>`
-                                : `<button class="cobro-btn" onclick="marcarCobrado('${p.id}','Eli')">Eli</button>
+                                : `${p.sena > 0 ? `<div style="font-size:11px;color:var(--gray-500);margin-bottom:3px">señó ${hidePrices ? '$***' : formatPeso(p.sena)}</div>` : ''}<button class="cobro-btn" onclick="marcarCobrado('${p.id}','Eli')">Eli</button>
                                    <button class="cobro-btn" onclick="marcarCobrado('${p.id}','Sofi')" style="margin-left:4px">Sofi</button>`
                             }
                         </td>
@@ -3838,7 +3889,7 @@ function resetForm() {
     document.getElementById('form-error').style.display = 'none';
     ['f-nombre','f-whatsapp','f-fecha-pedido','f-fecha-entrega','f-descripcion','f-notas','f-precio',
      'f-tipo-producto','f-cantidad','f-ancho-cm','f-alto-cm','f-plotter-usado',
-     'f-minutos-diseno','f-minutos-corte','f-costo-materiales','f-largo-lamina','f-costo-extra','f-nota-cierre']
+     'f-minutos-diseno','f-minutos-corte','f-costo-materiales','f-largo-lamina','f-costo-extra','f-nota-cierre','f-sena']
         .forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('f-ganancia-resumen').textContent = '';
     document.getElementById('f-area-preview').textContent = '';
@@ -3902,6 +3953,7 @@ function editPedido(id) {
     document.getElementById('f-estado').value           = p.estado || 'recibido';
     document.getElementById('f-precio').value           = p.precio_cliente || '';
     seleccionarCobrado(p.cobrado ? 'true' : 'false');
+    document.getElementById('f-sena').value = p.sena != null ? p.sena : '';
     seleccionarCobrador(p.cobrado_por || 'Eli');
     document.getElementById('f-notas').value            = p.notas || '';
     document.getElementById('f-tipo-producto').value    = p.tipo_producto || '';
@@ -3984,6 +4036,7 @@ async function savePedido() {
         material_tipo:        document.getElementById('f-material').value || null,
         costo_extra:          parseFloat(document.getElementById('f-costo-extra').value) || null,
         nota_cierre:          document.getElementById('f-nota-cierre').value.trim() || null,
+        sena:                 parseFloat(document.getElementById('f-sena').value) || null,
     };
 
     const previo = id ? allPedidos.find(x => x.id === id) : null;
@@ -4126,7 +4179,8 @@ function presuMensaje() {
             : `Si te gustó, nos ayudás un montón recomendándonos: ¡pasale nuestro contacto a quien le guste! 💜`;
         return `${hola} Espero que te guste mucho tu pedido ✨\n\nTe paso el detalle:\n${detalle}\n\n${total}${regalo}\n\nCualquier cosa me avisás.\n${resena}`;
     }
-    return `${hola} Te paso el presupuesto:\n\n${detalle}\n\n${total}${regalo}\n\nCualquier duda me avisás 💜`;
+    const sena = Math.round(presuTotal() / 2);
+    return `${hola} Te paso el presupuesto:\n\n${detalle}\n\n${total}${regalo}\n\nPara arrancar se confirma con una seña del 50%: ${formatPeso(sena)}.\nCualquier duda me avisás 💜`;
 }
 
 async function presuCopiar() {
@@ -6045,6 +6099,129 @@ function renderClientesTable() {
             </tr>`;
         }).join('')}
         </tbody></table>`;
+}
+
+// ─── MUESTRAS A MEDIDA ───────────────────────────────────────────────────────
+let allMuestras = [];
+const MUESTRA_ESTADOS = { enviada: 'Enviada', respondio: 'Respondió', compro: 'Compró', no: 'No' };
+
+async function loadMuestras() {
+    const { data, error } = await sb.from('muestras').select('*').order('fecha_envio', { ascending: false });
+    if (error) { document.getElementById('muestras-table').innerHTML = '<div class="empty-state">No se pudieron cargar las muestras</div>'; return; }
+    allMuestras = data || [];
+    renderMuestras();
+}
+
+function renderMuestras() {
+    const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+    const lunes = new Date(hoy); lunes.setDate(hoy.getDate() - ((hoy.getDay() + 6) % 7));
+    const estaSemana = allMuestras.filter(m => fechaLocal(m.fecha_envio) >= lunes).length;
+    const n = allMuestras.length;
+    const resp = allMuestras.filter(m => m.estado === 'respondio' || m.estado === 'compro').length;
+    const compro = allMuestras.filter(m => m.estado === 'compro').length;
+    const card = (label, val, sub, color) => `<div class="card"><div class="card-label">${label}</div><div class="card-value${color ? ' ' + color : ''}">${val}</div>${sub ? `<div class="est-sub">${sub}</div>` : ''}</div>`;
+    document.getElementById('muestras-resumen').innerHTML =
+        card('Esta semana', `${estaSemana} de 1`, estaSemana ? '¡hecha! ✓' : 'falta la de esta semana', estaSemana ? 'green' : 'orange')
+        + card('Mandadas', n, '')
+        + card('Respondieron', n ? Math.round(resp / n * 100) + '%' : '—', `${resp} de ${n}`)
+        + card('Compraron', compro, n ? `${Math.round(compro / n * 100)}% de las muestras` : '');
+
+    const rub = {};
+    allMuestras.forEach(m => { const k = (m.rubro || 'Sin rubro').trim().toLowerCase();
+        rub[k] = rub[k] || { n: 0, resp: 0, compro: 0 }; rub[k].n++;
+        if (m.estado === 'respondio' || m.estado === 'compro') rub[k].resp++;
+        if (m.estado === 'compro') rub[k].compro++; });
+    const rubros = Object.entries(rub).sort((a, b) => b[1].resp / b[1].n - a[1].resp / a[1].n || b[1].n - a[1].n);
+    document.getElementById('muestras-rubros-wrap').style.display = rubros.length ? '' : 'none';
+    document.getElementById('muestras-rubros').innerHTML = rubros.map(([k, r]) => `<div class="est-fila" style="cursor:default">
+            <div class="t"><b>${esc(k.charAt(0).toUpperCase() + k.slice(1))}</b><span>${r.n} mandada${r.n !== 1 ? 's' : ''} · ${r.resp} respondieron · ${r.compro} compraron</span></div>
+            <div class="m">${Math.round(r.resp / r.n * 100)}%<small>responden</small></div>
+        </div>`).join('');
+    document.getElementById('mu-rubros').innerHTML = Object.keys(rub).filter(k => k !== 'sin rubro').map(k => `<option value="${esc(k)}">`).join('');
+
+    const el = document.getElementById('muestras-table');
+    if (!n) { el.innerHTML = '<div class="empty-state">Todavía no mandaste ninguna. Tocá "＋ Nueva muestra" cuando mandes la de esta semana.</div>'; return; }
+    el.innerHTML = `<table>
+        <thead><tr><th>Fecha</th><th>Negocio</th><th>Rubro</th><th>Contacto</th><th>Qué se mandó</th><th>Estado</th><th>Notas</th><th></th><th></th></tr></thead>
+        <tbody>${allMuestras.map(m => {
+            const cont = m.contacto || '';
+            const link = /^@/.test(cont.trim()) ? `https://instagram.com/${cont.trim().slice(1)}`
+                       : cont.replace(/\D/g, '').length >= 8 ? `https://wa.me/${cont.replace(/\D/g, '')}` : '';
+            return `<tr>
+                <td>${fechaLocal(m.fecha_envio).toLocaleDateString('es-AR', { day: 'numeric', month: 'numeric' })}</td>
+                <td class="text-bold">${esc(m.negocio)}</td>
+                <td>${m.rubro ? esc(m.rubro) : '<span class="text-gray">—</span>'}</td>
+                <td>${cont ? (link ? `<a href="${link}" target="_blank" style="color:inherit">${esc(cont)}</a>` : esc(cont)) : '<span class="text-gray">—</span>'}</td>
+                <td>${m.que_se_mando ? esc(m.que_se_mando) : '<span class="text-gray">—</span>'}</td>
+                <td><select class="estado-select" onchange="cambiarEstadoMuestra('${m.id}', this.value)">${Object.entries(MUESTRA_ESTADOS).map(([k, l]) => `<option value="${k}" ${m.estado === k ? 'selected' : ''}>${l}</option>`).join('')}</select>
+                    ${m.estado === 'compro' && !m.cliente_id ? `<button class="cobro-btn" style="margin-top:4px" onclick="muestraACliente('${m.id}')">Pasar a cliente</button>` : ''}
+                    ${m.cliente_id ? '<div style="font-size:11px;color:var(--gray-500);margin-top:3px">ya es cliente ✓</div>' : ''}</td>
+                <td>${m.notas ? esc(m.notas) : '<span class="text-gray">—</span>'}</td>
+                <td><button class="delete-row-btn" onclick="borrarMuestra('${m.id}')" title="Eliminar"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="1" y1="1" x2="13" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></button></td>
+                <td><button class="delete-row-btn" onclick="abrirMuestra('${m.id}')" title="Editar" style="opacity:0.4;filter:none"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9.5 2.5l2 2L4 12H2v-2L9.5 2.5z" style="stroke:var(--black)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
+            </tr>`; }).join('')}</tbody></table>`;
+}
+
+function abrirMuestra(id) {
+    const m = id ? allMuestras.find(x => x.id === id) : null;
+    document.getElementById('muestra-titulo').textContent = m ? 'Editar muestra' : 'Nueva muestra';
+    document.getElementById('mu-id').value = m ? m.id : '';
+    document.getElementById('mu-negocio').value = m?.negocio || '';
+    document.getElementById('mu-rubro').value = m?.rubro || '';
+    document.getElementById('mu-contacto').value = m?.contacto || '';
+    document.getElementById('mu-fecha').value = m?.fecha_envio || new Date().toLocaleDateString('en-CA');
+    document.getElementById('mu-que').value = m?.que_se_mando || '';
+    document.getElementById('mu-estado').value = m?.estado || 'enviada';
+    document.getElementById('mu-notas').value = m?.notas || '';
+    document.getElementById('mu-error').style.display = 'none';
+    document.getElementById('modal-muestra').classList.add('open');
+    setTimeout(() => document.getElementById('mu-negocio').focus(), 50);
+}
+function cerrarMuestra() { document.getElementById('modal-muestra').classList.remove('open'); }
+
+async function guardarMuestra() {
+    const v = id => document.getElementById(id).value.trim();
+    const err = document.getElementById('mu-error');
+    if (!v('mu-negocio')) { err.textContent = 'Poné el nombre del negocio.'; err.style.display = 'block'; return; }
+    const payload = { negocio: v('mu-negocio'), rubro: v('mu-rubro') || null, contacto: v('mu-contacto') || null,
+        fecha_envio: v('mu-fecha') || new Date().toLocaleDateString('en-CA'), que_se_mando: v('mu-que') || null,
+        estado: v('mu-estado'), notas: v('mu-notas') || null };
+    const id = v('mu-id');
+    const { error } = id ? await sb.from('muestras').update(payload).eq('id', id) : await sb.from('muestras').insert(payload);
+    if (error) { err.textContent = 'No se pudo guardar. Intentá de nuevo.'; err.style.display = 'block'; return; }
+    cerrarMuestra();
+    await loadMuestras();
+}
+
+async function cambiarEstadoMuestra(id, estado) {
+    await sb.from('muestras').update({ estado }).eq('id', id);
+    const m = allMuestras.find(x => x.id === id); if (m) m.estado = estado;
+    renderMuestras();
+}
+
+async function borrarMuestra(id) {
+    if (!await confirmModal('¿Eliminar esta muestra?')) return;
+    await sb.from('muestras').delete().eq('id', id);
+    await loadMuestras();
+}
+
+// Compró: crear el cliente (Negocio) con el contacto de la muestra y vincularlo
+async function muestraACliente(id) {
+    const m = allMuestras.find(x => x.id === id);
+    if (!m) return;
+    const cont = (m.contacto || '').trim();
+    const existente = allClientes.find(c => (c.nombre || '').trim().toLowerCase() === m.negocio.trim().toLowerCase());
+    let clienteId = existente?.id;
+    if (!clienteId) {
+        const { data, error } = await sb.from('clientes').insert({ nombre: m.negocio, tipo: 'empresa',
+            instagram: /^@/.test(cont) ? cont : null, whatsapp: !/^@/.test(cont) && cont.replace(/\D/g, '').length >= 8 ? cont : null,
+            notas: `Vino por una muestra a medida (${m.que_se_mando || 'muestra'})` }).select('id').single();
+        if (error) { console.warn('No se pudo crear el cliente', error.message); await confirmModal('No se pudo crear el cliente. Probá de nuevo.', 'Ok', 'btn-primary'); return; }
+        clienteId = data.id;
+    }
+    await sb.from('muestras').update({ cliente_id: clienteId }).eq('id', id);
+    await loadAll();
+    await loadMuestras();
 }
 
 function resetClienteForm() {

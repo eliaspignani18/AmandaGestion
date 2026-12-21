@@ -39,6 +39,9 @@ producción, costos y cobros. Desplegado en `gestion.amandagraficos.store`.
   cliente vinculado, se crea uno automáticamente.
 - `gastos` — gastos del negocio (monto, fecha, pagado_por, puede vincularse a `stock`).
 - `stock` — insumos (nombre, etc.).
+- `muestras` — muestras a medida mandadas a negocios para conseguir clientes (negocio, rubro, contacto,
+  que_se_mando, fecha_envio, estado 'enviada'|'respondio'|'compro'|'no', cliente_id, notas). Vista "Muestras
+  a medida" dentro de Clientes; se carga aparte (`loadMuestras`), no en `loadAll`.
 - `envios_plotter` — registro de envíos al plotter.
 - `tarifa_config` — config única (id = 1): `valor_hora`, `margen` (margen objetivo en %),
   `materiales` (objeto con precio por m² según tipo de material), `meta_mensual` (meta de ganancia neta
@@ -55,6 +58,8 @@ Datos del cliente / pedido:
 - `estado` — una de las 8 etapas (ver abajo)
 - `precio_cliente` — lo que se le cobra al cliente
 - `cobrado` (boolean) y `cobrado_por` (Eli/Sofi)
+- `sena` — seña recibida. Lo cobrado = precio si `cobrado`, si no la seña (`cobradoDe`); lo que debe = precio − seña
+  (`debeDe`). Se usa en Dashboard, Estadísticas y meta. El balance Eli/Sofi sigue contando solo pedidos cobrados.
 - `notas`
 - `fecha_entrega` — fecha límite para entregar (opcional). En la lista se ve en rojo si venció y en naranja si faltan 2 días o menos; en el inicio aparece en "Entregas próximas" (vence en 3 días o menos).
 - `estado_cambiado_at` — cuándo cambió el estado por última vez (lo completa el front en `cambiarEstado` y en `savePedido` si es nuevo o cambió el estado). Se usa para la alerta "sin movimiento" (`diasSinMovimiento`, campanita al lado del cliente): no entregado y (a) estado quieto 5 días o más, o (b) entrega en 3 días o menos (o vencida) y estado quieto 3 días o más. Si es null, se toma la fecha de carga.
