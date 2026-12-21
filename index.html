@@ -1151,6 +1151,34 @@
     </div>
 </div>
 
+<!-- MODAL: CIERRE DEL PEDIDO (al pasar a Entregado) -->
+<div class="modal-overlay" id="modal-cierre">
+    <div class="modal" style="max-width:460px">
+        <div class="modal-header">
+            <h3>Cierre del pedido</h3>
+            <button class="close-btn" onclick="resolveCierre(false)">×</button>
+        </div>
+        <p id="cierre-sub" style="font-size:14px;color:var(--gray-500);margin-bottom:6px"></p>
+        <p style="font-size:13px;color:var(--gray-500);margin-bottom:18px">¿Cómo salió en la realidad? Así sabés cuánto te quedó de verdad.</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="form-group"><label>Diseño (min)</label><input type="number" id="cierre-min-diseno" min="0" step="1" placeholder="—" oninput="cierreCalcular()"></div>
+            <div class="form-group"><label>Corte / armado (min)</label><input type="number" id="cierre-min-corte" min="0" step="1" placeholder="—" oninput="cierreCalcular()"></div>
+            <div class="form-group"><label>Materiales ($)</label><input type="number" id="cierre-mat" min="0" step="1" placeholder="—" oninput="cierreCalcular()"></div>
+            <div class="form-group"><label>Gasto de más ($)</label><input type="number" id="cierre-extra" min="0" step="1" placeholder="hojas de más…" oninput="cierreCalcular()"></div>
+        </div>
+        <div class="form-group">
+            <label>¿Qué pasó? (opcional)</label>
+            <input type="text" id="cierre-nota" placeholder="se reimprimió una hoja, el cliente cambió el diseño…">
+        </div>
+        <div id="cierre-aviso-hora" style="font-size:12px;color:#ea580c;margin-top:4px;display:none">Sin valor hora cargado en Tarifa: el tiempo no se cuenta como costo.</div>
+        <div id="cierre-ganancia" style="font-size:14px;margin-top:12px"></div>
+        <div class="form-actions" style="margin-top:20px">
+            <button class="btn btn-primary" onclick="resolveCierre(true)">Guardar cierre</button>
+            <button class="btn btn-ghost" onclick="resolveCierre(false)">Ahora no</button>
+        </div>
+    </div>
+</div>
+
 <!-- MODAL: QUIEN PAGÓ -->
 <div class="modal-overlay" id="modal-quien-pago">
     <div class="modal" style="max-width:320px">
@@ -1394,6 +1422,10 @@
                     <div class="pipeline-title" id="est-sin-costo-titulo">Entregados sin costo cargado</div>
                     <div id="est-sin-costo"></div>
                 </div>
+                <div class="pipeline" style="margin-bottom:0">
+                    <div class="pipeline-title">Lo que se fue de más (cierre de pedidos)</div>
+                    <div id="est-cierres"></div>
+                </div>
             </div>
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-bottom:32px">
@@ -1534,7 +1566,7 @@
                     </div>
                     <div class="form-group">
                         <label>Precio al cliente ($)</label>
-                        <input type="number" id="f-precio" placeholder="0" step="1" min="0" oninput="presuActualizar()">
+                        <input type="number" id="f-precio" placeholder="0" step="1" min="0" oninput="presuActualizar(); actualizarGananciaForm()">
                     </div>
                     <div class="form-group">
                         <label>¿Cobrado?</label>
@@ -1615,16 +1647,25 @@
                     </div>
                     <div class="form-group">
                         <label>Tiempo de diseño (min)</label>
-                        <input type="number" id="f-minutos-diseno" placeholder="—" step="1" min="0">
+                        <input type="number" id="f-minutos-diseno" placeholder="—" step="1" min="0" oninput="actualizarGananciaForm()">
                     </div>
                     <div class="form-group">
                         <label>Tiempo de corte (min)</label>
-                        <input type="number" id="f-minutos-corte" placeholder="—" step="1" min="0">
+                        <input type="number" id="f-minutos-corte" placeholder="—" step="1" min="0" oninput="actualizarGananciaForm()">
                     </div>
                     <div class="form-group">
                         <label>Costo de materiales ($)</label>
-                        <input type="number" id="f-costo-materiales" placeholder="—" step="1" min="0">
+                        <input type="number" id="f-costo-materiales" placeholder="—" step="1" min="0" oninput="actualizarGananciaForm()">
                     </div>
+                    <div class="form-group">
+                        <label>Gasto de más al hacerlo ($)</label>
+                        <input type="number" id="f-costo-extra" placeholder="hojas de más, reimpresión…" step="1" min="0" oninput="actualizarGananciaForm()">
+                    </div>
+                    <div class="form-group full">
+                        <label>Nota de cierre</label>
+                        <input type="text" id="f-nota-cierre" placeholder="qué pasó: se trabó la impresora, el cliente cambió el diseño…">
+                    </div>
+                    <div class="form-group full" id="f-ganancia-resumen" style="font-size:13px;color:var(--gray-500)"></div>
                 </div>
                 </div>
 
@@ -3248,7 +3289,8 @@ function costoPedido(p) {
     if (p.ancho_cm && p.alto_cm && p.cantidad && p.material_tipo && mats[p.material_tipo])
         mat = (p.ancho_cm * p.alto_cm * p.cantidad) / 10000 * mats[p.material_tipo];
     const mo = p.costo_mo || 0;
-    return { mat, mo, tiene: mat > 0 };
+    const extra = p.costo_extra || 0;   // gasto de más al hacerlo (desperdicio, reimpresión), del cierre del pedido
+    return { mat, mo, extra, tiene: mat > 0 };
 }
 
 // Fecha del primer pedido de cada cliente (para saber si un pedido es de alguien que vuelve)
@@ -3339,16 +3381,27 @@ function renderExtrasEstadisticas(pedidos) {
     const gp = {};
     pedidos.filter(p => costoPedido(p).tiene && (p.precio_cliente || 0) > 0).forEach(p => {
         const k = p.tipo_producto?.trim() || 'Sin clasificar', c = costoPedido(p);
-        gp[k] = gp[k] || { tipo: k, n: 0, venta: 0, gan: 0 };
-        gp[k].n++; gp[k].venta += p.precio_cliente; gp[k].gan += p.precio_cliente - c.mat - c.mo; });
+        gp[k] = gp[k] || { tipo: k, n: 0, venta: 0, gan: 0, extra: 0 };
+        gp[k].n++; gp[k].venta += p.precio_cliente; gp[k].gan += p.precio_cliente - c.mat - c.mo - c.extra; gp[k].extra += c.extra; });
     const gps = Object.values(gp).sort((a, b) => b.gan - a.gan);
     document.getElementById('est-ganancia-prod').innerHTML = gps.length
         ? gps.slice(0, 6).map(g => { const mg = Math.round(g.gan / g.venta * 100);
             return `<div class="est-fila" style="cursor:default">
-                <div class="t"><b>${esc(g.tipo)}</b><span>${g.n} pedido${g.n !== 1 ? 's' : ''} con costo · vendido ${plata(g.venta)}</span></div>
+                <div class="t"><b>${esc(g.tipo)}</b><span>${g.n} pedido${g.n !== 1 ? 's' : ''} con costo · vendido ${plata(g.venta)}${g.extra > 0 ? ` · ${plata(g.extra)} de más` : ''}</span></div>
                 <div class="m" style="color:${g.gan >= 0 ? '#16a34a' : 'var(--red)'}">${plata(g.gan)}<small>margen ${mg}%</small></div>
             </div>`; }).join('') + '<div class="est-sub" style="padding:8px 6px">Solo cuenta pedidos con costo cargado.</div>'
         : '<div class="est-vacio">Todavía no hay pedidos con costo en el período</div>';
+
+    // Cierre de pedidos: gasto de más y notas del período
+    const cerrados = pedidos.filter(p => (p.costo_extra || 0) > 0 || p.nota_cierre);
+    const totalExtra = cerrados.reduce((s, p) => s + (p.costo_extra || 0), 0);
+    document.getElementById('est-cierres').innerHTML = cerrados.length
+        ? `<div class="est-sub" style="margin:-8px 0 6px">${plata(totalExtra)} en ${cerrados.filter(p => p.costo_extra > 0).length} pedido(s): desperdicio, reimpresiones.</div>`
+          + cerrados.sort((a, b) => (b.costo_extra || 0) - (a.costo_extra || 0)).slice(0, 6).map(p => `<div class="est-fila" onclick="editPedido('${p.id}')">
+                <div class="t"><b>${esc(p.cliente_nombre || 'Sin nombre')}</b><span>${esc(p.nota_cierre || (p.descripcion || '').slice(0, 50))}</span></div>
+                <div class="m" style="color:${p.costo_extra > 0 ? 'var(--red)' : 'inherit'}">${p.costo_extra > 0 ? plata(p.costo_extra) : '—'}</div>
+            </div>`).join('')
+        : '<div class="est-vacio">Sin gastos de más en el período. Se cargan al pasar un pedido a Entregado.</div>';
 
     // Meta del mes (siempre el mes en curso), sobre la ganancia neta: cobrado − gastos, igual que la tarjeta "Ganancia neta"
     const now = new Date();
@@ -3410,7 +3463,7 @@ function renderVentasMesAMes() {
         const clis = new Set(ps.map(clienteKey).filter(Boolean));
         const vuelven = [...clis].filter(k => prim[k] < inicio).length;
         const conCosto = ps.filter(p => costoPedido(p).tiene && (p.precio_cliente || 0) > 0);
-        const gan = conCosto.reduce((s, p) => { const c = costoPedido(p); return s + p.precio_cliente - c.mat - c.mo; }, 0);
+        const gan = conCosto.reduce((s, p) => { const c = costoPedido(p); return s + p.precio_cliente - c.mat - c.mo - c.extra; }, 0);
         meses.push({ y, m, ventas: vendido(ps), cobrado: vendido(ps.filter(p => p.cobrado)), pedidos: ps.length,
                      gastos: gs.reduce((s, g) => s + (g.monto || 0), 0), actual: y === now.getFullYear() && m === now.getMonth(),
                      nuevos: clis.size - vuelven, vuelven, gan, conCosto: conCosto.length });
@@ -3752,8 +3805,9 @@ function resetForm() {
     document.getElementById('form-error').style.display = 'none';
     ['f-nombre','f-whatsapp','f-fecha-pedido','f-fecha-entrega','f-descripcion','f-notas','f-precio',
      'f-tipo-producto','f-cantidad','f-ancho-cm','f-alto-cm','f-plotter-usado',
-     'f-minutos-diseno','f-minutos-corte','f-costo-materiales','f-largo-lamina']
+     'f-minutos-diseno','f-minutos-corte','f-costo-materiales','f-largo-lamina','f-costo-extra','f-nota-cierre']
         .forEach(id => { document.getElementById(id).value = ''; });
+    document.getElementById('f-ganancia-resumen').textContent = '';
     document.getElementById('f-area-preview').textContent = '';
     document.getElementById('f-estado').value = 'recibido';
     llenarSelectMaterial('');
@@ -3829,7 +3883,10 @@ function editPedido(id) {
     document.getElementById('f-minutos-corte').value        = p.minutos_corte != null ? p.minutos_corte : '';
     document.getElementById('f-costo-materiales').value     = p.costo_materiales != null ? p.costo_materiales : '';
     document.getElementById('f-largo-lamina').value         = p.largo_lamina_cm != null ? p.largo_lamina_cm : '';
+    document.getElementById('f-costo-extra').value          = p.costo_extra != null ? p.costo_extra : '';
+    document.getElementById('f-nota-cierre').value          = p.nota_cierre || '';
     llenarSelectMaterial(p.material_tipo || '');
+    setTimeout(actualizarGananciaForm, 0);
     presuSet(p.presupuesto || []);
     document.getElementById('btn-delete').style.display = 'inline-flex';
 }
@@ -3892,6 +3949,8 @@ async function savePedido() {
         minutos_corte:        parseInt(document.getElementById('f-minutos-corte').value) || null,
         costo_materiales:     parseFloat(document.getElementById('f-costo-materiales').value) || null,
         material_tipo:        document.getElementById('f-material').value || null,
+        costo_extra:          parseFloat(document.getElementById('f-costo-extra').value) || null,
+        nota_cierre:          document.getElementById('f-nota-cierre').value.trim() || null,
     };
 
     const previo = id ? allPedidos.find(x => x.id === id) : null;
@@ -3924,6 +3983,8 @@ async function savePedido() {
 
     await loadAll();
     showView('pedidos');
+    // Si recién pasó a Entregado, abrir el cierre del pedido
+    if (id && payload.estado === 'entregado' && previo && previo.estado !== 'entregado') await abrirCierrePedido(id);
 }
 
 // ─── PRESUPUESTO PARA EL CLIENTE ─────────────────────────────────────────────
@@ -4068,12 +4129,26 @@ function cotizItemsParaPedido() {
     return items.map(it => ({ ...it, p: Math.round(it.p), r: false }));
 }
 
+// Costo de materiales que estimó el Cotizador (mismo cálculo que muestra cada cotizador)
+function cotizCostoMateriales() {
+    let c = 0;
+    cotizadorPiezas.forEach(p => c += p.costo || 0);
+    cotizadorUVPiezas.forEach(p => c += p.costo || 0);
+    cotizadorTXPiezas.forEach(p => c += p.costo || 0);
+    cotizadorTarjetasPiezas.forEach(p => c += p.costoMat || 0);
+    cotizadorFolletosPiezas.forEach(p => c += p.costoMat || 0);
+    dtfCart.forEach(it => c += dtfCostoEstimado(it.size, it.qty) || 0);
+    stCart.forEach(it => c += stCostoEstimado(it.size, it.qty, it.material) || 0);
+    return Math.round(c);
+}
+
 let _pasarPedidoResolve = null;
 
 async function cotizPasarAPedido() {
     const items = cotizItemsParaPedido();
     if (!items.length) return;
     const titulo = (document.getElementById('cotiz-titulo').value || '').trim();
+    const costoMat = cotizCostoMateriales();
     const activos = allPedidos.filter(p => p.estado !== 'entregado');
     const sel = document.getElementById('modal-pasar-select');
     const norm = s => (s || '').toLowerCase().trim();
@@ -4094,6 +4169,9 @@ async function cotizPasarAPedido() {
         if (titulo) document.getElementById('f-nombre').value = titulo;
         presuSet(items);
     }
+    // Costo de materiales del Cotizador, solo si el pedido no tiene uno cargado
+    const fMat = document.getElementById('f-costo-materiales');
+    if (costoMat > 0 && !fMat.value) { fMat.value = costoMat; actualizarGananciaForm(); }
     document.querySelector('.presu-wrap').scrollIntoView({ behavior: 'smooth' });
 }
 
@@ -4128,10 +4206,85 @@ async function deletePedido() {
 }
 
 async function cambiarEstado(id, nuevoEstado) {
+    const antes = allPedidos.find(x => x.id === id)?.estado;
     await sb.from('pedidos').update({ estado: nuevoEstado, estado_cambiado_at: new Date().toISOString() }).eq('id', id);
     await loadAll();
     if (document.getElementById('view-pedidos').classList.contains('active')) renderPedidosTable();
     else renderDashboard();
+    if (nuevoEstado === 'entregado' && antes !== 'entregado') await abrirCierrePedido(id);
+}
+
+// ─── CIERRE DEL PEDIDO ───────────────────────────────────────────────────────
+// Al pasar a Entregado: tiempo real, costo de materiales, gasto de más (desperdicio/reimpresión) y nota.
+// Ganancia = precio − materiales − mano de obra (mismo criterio que Tarifa) − gasto de más.
+let _cierreResolve = null, _cierreId = null;
+
+function gananciaTexto(precio, mat, mo, extra) {
+    if (!(precio > 0)) return '';
+    const sinExtra = precio - mat - mo;
+    const real = sinExtra - extra;
+    const pct = Math.round(real / precio * 100);
+    return extra > 0
+        ? `Ganancia real: <b style="color:${real >= 0 ? '#22c55e' : '#ef4444'}">${formatPeso(Math.round(real))}</b> (${pct}%) · sin lo de más hubiera sido ${formatPeso(Math.round(sinExtra))}`
+        : `Ganancia: <b style="color:${real >= 0 ? '#22c55e' : '#ef4444'}">${formatPeso(Math.round(real))}</b> (${pct}%)`;
+}
+function moDeMinutos(min) {
+    const vh = tarifaConfig.valor_hora || 0;
+    return min > 0 && vh ? Math.round(min / 60 * vh) : 0;
+}
+function actualizarGananciaForm() {
+    const v = id => parseFloat(document.getElementById(id).value) || 0;
+    const mo = moDeMinutos(v('f-minutos-diseno') + v('f-minutos-corte'));
+    const el = document.getElementById('f-ganancia-resumen');
+    el.innerHTML = v('f-costo-materiales') > 0 ? gananciaTexto(v('f-precio'), v('f-costo-materiales'), mo, v('f-costo-extra')) : '';
+}
+
+function abrirCierrePedido(id) {
+    const p = allPedidos.find(x => x.id === id);
+    if (!p) return Promise.resolve(false);
+    _cierreId = id;
+    const c = costoPedido(p);
+    document.getElementById('cierre-sub').textContent = `${p.cliente_nombre || ''} — ${(p.descripcion || '').slice(0, 70)} · ${formatPeso(p.precio_cliente || 0)}`;
+    document.getElementById('cierre-min-diseno').value = p.minutos_diseno || '';
+    document.getElementById('cierre-min-corte').value  = p.minutos_corte || '';
+    document.getElementById('cierre-mat').value        = c.mat ? Math.round(c.mat) : '';
+    document.getElementById('cierre-extra').value      = p.costo_extra || '';
+    document.getElementById('cierre-nota').value       = p.nota_cierre || '';
+    document.getElementById('cierre-aviso-hora').style.display = tarifaConfig.valor_hora ? 'none' : 'block';
+    cierreCalcular();
+    document.getElementById('modal-cierre').classList.add('open');
+    return new Promise(resolve => { _cierreResolve = resolve; });
+}
+function cierreCalcular() {
+    const p = allPedidos.find(x => x.id === _cierreId);
+    if (!p) return;
+    const v = id => parseFloat(document.getElementById(id).value) || 0;
+    const mo = moDeMinutos(v('cierre-min-diseno') + v('cierre-min-corte'));
+    document.getElementById('cierre-ganancia').innerHTML = v('cierre-mat') > 0
+        ? gananciaTexto(p.precio_cliente || 0, v('cierre-mat'), mo, v('cierre-extra'))
+        : 'Cargá el costo de materiales para ver cuánto te quedó.';
+}
+async function resolveCierre(guardar) {
+    document.getElementById('modal-cierre').classList.remove('open');
+    const id = _cierreId, res = _cierreResolve;
+    _cierreId = null; _cierreResolve = null;
+    if (guardar && id) {
+        const num = el => { const n = parseFloat(document.getElementById(el).value); return isNaN(n) ? null : n; };
+        const md = num('cierre-min-diseno'), mc = num('cierre-min-corte');
+        const upd = {
+            minutos_diseno: md != null ? Math.round(md) : null,
+            minutos_corte:  mc != null ? Math.round(mc) : null,
+            costo_materiales: num('cierre-mat'),
+            costo_extra: num('cierre-extra'),
+            nota_cierre: document.getElementById('cierre-nota').value.trim() || null,
+        };
+        const mo = moDeMinutos((md || 0) + (mc || 0));
+        if (tarifaConfig.valor_hora) upd.costo_mo = mo || null;
+        const { error } = await sb.from('pedidos').update(upd).eq('id', id);
+        if (error) console.warn('No se guardó el cierre del pedido', error.message);
+        else Object.assign(allPedidos.find(x => x.id === id) || {}, upd);
+    }
+    if (res) res(!!guardar);
 }
 
 async function cambiarPlotter(id, valor) {

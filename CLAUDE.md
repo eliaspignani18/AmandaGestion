@@ -69,6 +69,10 @@ Datos para costo y producción:
 - `minutos_diseno`, `minutos_corte` — tiempos de trabajo
 - `costo_materiales` — costo de materiales (manual o autocalculado)
 - `costo_mo` — costo de mano de obra (autocalculado, ver abajo)
+- `costo_extra` — gasto de más al hacerlo (desperdicio, reimpresión) y `nota_cierre` — qué pasó.
+  Se cargan en el **cierre del pedido** (cartel que aparece al pasar a Entregado, `abrirCierrePedido`),
+  que también corrige minutos y materiales reales. La ganancia en Estadísticas resta `costo_extra`.
+  "Pasar al pedido" del Cotizador completa `costo_materiales` con el costo estimado si está vacío.
 
 ---
 
