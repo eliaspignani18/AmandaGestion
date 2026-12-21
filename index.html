@@ -1357,7 +1357,7 @@
                     <div class="est-sub" id="est-top-sub"></div>
                 </div>
                 <div class="card">
-                    <div class="card-label" style="display:flex;justify-content:space-between;align-items:center">Meta del mes
+                    <div class="card-label" style="display:flex;justify-content:space-between;align-items:center">Meta del mes (ganancia neta)
                         <button onclick="editarMetaMensual()" style="border:none;background:none;color:var(--gray-500);font-size:12px;cursor:pointer;text-decoration:underline;font-family:inherit">editar</button></div>
                     <div class="card-value" id="est-meta">—</div>
                     <div style="height:8px;border-radius:4px;background:var(--gray-200);margin:8px 0 6px;overflow:hidden;position:relative">
@@ -3224,7 +3224,7 @@ function filtrarPorPeriodo(items, dateField) {
 let metaMensual = localStorage.getItem('amg_meta_mensual') ? Number(localStorage.getItem('amg_meta_mensual')) : null;
 
 async function editarMetaMensual() {
-    const v = await promptValor({ titulo: 'Meta del mes', subtitulo: '¿Cuánto querés vender por mes?', label: 'Monto ($)',
+    const v = await promptValor({ titulo: 'Meta del mes', subtitulo: '¿Cuánta ganancia neta (cobrado menos gastos) querés que te quede por mes?', label: 'Monto ($)',
                                   tipo: 'number', placeholder: 'ej: 600000', valor: metaMensual || '' });
     if (v === null) return;
     metaMensual = Math.round(v);
@@ -3350,25 +3350,31 @@ function renderExtrasEstadisticas(pedidos) {
             </div>`; }).join('') + '<div class="est-sub" style="padding:8px 6px">Solo cuenta pedidos con costo cargado.</div>'
         : '<div class="est-vacio">Todavía no hay pedidos con costo en el período</div>';
 
-    // Meta del mes (siempre el mes en curso)
+    // Meta del mes (siempre el mes en curso), sobre la ganancia neta: cobrado − gastos, igual que la tarjeta "Ganancia neta"
     const now = new Date();
-    const vendidoMes = allPedidos.filter(p => { const d = new Date(p.created_at); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); })
-        .reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const delMesActual = d => d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
+    const pedMes = allPedidos.filter(p => delMesActual(new Date(p.created_at)));
+    const vendidoMesTotal = pedMes.reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const cobradoMes = pedMes.filter(p => p.cobrado).reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const gastosMes = allGastos.filter(g => delMesActual(fechaLocal(g.fecha))).reduce((s, g) => s + (g.monto || 0), 0);
+    const netoMes = cobradoMes - gastosMes;
     const metaEl = document.getElementById('est-meta'), barra = document.getElementById('est-meta-barra'), ritmo = document.getElementById('est-meta-ritmo');
     if (metaMensual) {
         const diasMes = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
         const esperado = metaMensual * now.getDate() / diasMes;
-        const pct = Math.round(vendidoMes / metaMensual * 100);
-        metaEl.textContent = pct + '%';
-        metaEl.className = 'card-value' + (vendidoMes >= esperado ? ' green' : ' orange');
-        barra.style.width = Math.min(pct, 100) + '%';
+        const pct = Math.round(netoMes / metaMensual * 100);
+        metaEl.textContent = Math.max(pct, 0) + '%';
+        metaEl.className = 'card-value' + (netoMes >= esperado ? ' green' : ' orange');
+        barra.style.width = Math.min(Math.max(pct, 0), 100) + '%';
         ritmo.style.display = ''; ritmo.style.left = Math.min(esperado / metaMensual * 100, 100) + '%';
-        const dif = vendidoMes - esperado;
-        document.getElementById('est-meta-sub').textContent = `${plata(vendidoMes)} de ${plata(metaMensual)} · `
-            + (vendidoMes >= metaMensual ? '¡meta cumplida!' : dif >= 0 ? `vas ${plata(Math.round(dif))} adelantado` : `vas ${plata(Math.round(-dif))} atrasado para hoy`);
+        const dif = netoMes - esperado;
+        const faltaCobrar = vendidoMesTotal - cobradoMes;
+        document.getElementById('est-meta-sub').innerHTML = `Te quedan ${plata(netoMes)} de ${plata(metaMensual)} · `
+            + (netoMes >= metaMensual ? '¡meta cumplida!' : dif >= 0 ? `vas ${plata(Math.round(dif))} adelantado` : `vas ${plata(Math.round(-dif))} atrasado para hoy`)
+            + `<br>Vendido ${plata(vendidoMesTotal)}${faltaCobrar > 0 ? ` · falta cobrar ${plata(faltaCobrar)}` : ''}`;
     } else {
         metaEl.textContent = '—'; metaEl.className = 'card-value'; barra.style.width = '0'; ritmo.style.display = 'none';
-        document.getElementById('est-meta-sub').textContent = 'Tocá "editar" para poner cuánto querés vender por mes';
+        document.getElementById('est-meta-sub').textContent = 'Tocá "editar" para poner cuánta ganancia neta querés por mes';
     }
 }
 
