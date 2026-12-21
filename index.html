@@ -3224,14 +3224,14 @@ function filtrarPorPeriodo(items, dateField) {
 let metaMensual = localStorage.getItem('amg_meta_mensual') ? Number(localStorage.getItem('amg_meta_mensual')) : null;
 
 async function editarMetaMensual() {
-    const txt = prompt('¿Cuánto querés vender por mes? (solo el número, ej. 600000)', metaMensual || '');
-    if (txt === null) return;
-    const v = parseInt(String(txt).replace(/\D/g, ''), 10);
-    metaMensual = v > 0 ? v : null;
+    const v = await promptValor({ titulo: 'Meta del mes', subtitulo: '¿Cuánto querés vender por mes?', label: 'Monto ($)',
+                                  tipo: 'number', placeholder: 'ej: 600000', valor: metaMensual || '' });
+    if (v === null) return;
+    metaMensual = Math.round(v);
     localStorage.setItem('amg_meta_mensual', metaMensual || '');
+    renderEstadisticas();
     const { error } = await sb.from('tarifa_config').update({ meta_mensual: metaMensual }).eq('id', 1);
     if (error) console.warn('meta_mensual no se guardó en Supabase (¿falta la columna?), queda en este navegador', error.message);
-    renderEstadisticas();
 }
 
 // Cliente de un pedido: por id si está vinculado, si no por nombre.
@@ -6843,7 +6843,7 @@ function resolveQuienPago(val) {
 
 let _promptValorResolve = null;
 
-function promptValor({ titulo, subtitulo = '', label, tipo = 'text', placeholder = '' }) {
+function promptValor({ titulo, subtitulo = '', label, tipo = 'text', placeholder = '', valor = '' }) {
     document.getElementById('modal-pv-titulo').textContent = titulo;
     const sub = document.getElementById('modal-pv-subtitulo');
     sub.textContent = subtitulo;
@@ -6854,7 +6854,7 @@ function promptValor({ titulo, subtitulo = '', label, tipo = 'text', placeholder
     input.placeholder = placeholder;
     input.step = tipo === 'number' ? '1' : '';
     input.min  = tipo === 'number' ? '0' : '';
-    input.value = '';
+    input.value = valor;
     document.getElementById('modal-prompt-valor').classList.add('open');
     setTimeout(() => input.focus(), 50);
     return new Promise(resolve => { _promptValorResolve = resolve; });
