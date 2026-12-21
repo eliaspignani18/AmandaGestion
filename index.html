@@ -430,6 +430,15 @@
             z-index: 10;
         }
         .est-bar:hover::after { opacity: 1; }
+        .est-sub { font-size: 12px; color: var(--gray-500); margin-top: 4px; line-height: 1.35; }
+        .est-fila { display:flex; align-items:center; gap:10px; padding:8px 6px; border-bottom:1px solid var(--gray-200); cursor:pointer; border-radius:6px; transition:background 0.1s; font-size:13px; }
+        .est-fila:hover { background: var(--gray-100); }
+        .est-fila .t { flex:1; min-width:0; }
+        .est-fila .t b { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .est-fila .t span { display:block; font-size:12px; color:var(--gray-500); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+        .est-fila .m { text-align:right; flex-shrink:0; font-weight:700; }
+        .est-fila .m small { display:block; font-weight:500; font-size:11px; color:var(--gray-500); }
+        .est-vacio { color: var(--gray-500); font-size: 14px; padding: 12px 0; }
 
         .card-value.red { color: var(--red); }
 
@@ -1331,6 +1340,34 @@
                 </div>
             </div>
 
+            <div class="cards-grid" style="margin-bottom:24px">
+                <div class="card">
+                    <div class="card-label">Venta de clientes que vuelven</div>
+                    <div class="card-value" id="est-vuelven">—</div>
+                    <div class="est-sub" id="est-vuelven-sub"></div>
+                </div>
+                <div class="card">
+                    <div class="card-label">Por cobrar (total)</div>
+                    <div class="card-value orange" id="est-porcobrar">—</div>
+                    <div class="est-sub" id="est-porcobrar-sub"></div>
+                </div>
+                <div class="card">
+                    <div class="card-label">Cliente más grande</div>
+                    <div class="card-value" id="est-top">—</div>
+                    <div class="est-sub" id="est-top-sub"></div>
+                </div>
+                <div class="card">
+                    <div class="card-label" style="display:flex;justify-content:space-between;align-items:center">Meta del mes
+                        <button onclick="editarMetaMensual()" style="border:none;background:none;color:var(--gray-500);font-size:12px;cursor:pointer;text-decoration:underline;font-family:inherit">editar</button></div>
+                    <div class="card-value" id="est-meta">—</div>
+                    <div style="height:8px;border-radius:4px;background:var(--gray-200);margin:8px 0 6px;overflow:hidden;position:relative">
+                        <div id="est-meta-barra" style="height:100%;width:0;background:var(--yellow-dark);border-radius:4px"></div>
+                        <div id="est-meta-ritmo" title="Dónde deberías estar hoy" style="position:absolute;top:0;bottom:0;width:2px;background:var(--black);left:0"></div>
+                    </div>
+                    <div class="est-sub" id="est-meta-sub"></div>
+                </div>
+            </div>
+
             <div class="pipeline" style="margin-bottom:24px">
                 <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;margin-bottom:18px">
                     <div class="pipeline-title" style="margin-bottom:0">Ventas mes a mes</div>
@@ -1342,6 +1379,21 @@
                     <span style="display:flex;align-items:center;gap:5px"><span style="width:10px;height:10px;border-radius:2px;background:#ef4444;display:inline-block"></span> Gastos</span>
                 </div>
                 <div style="overflow-x:auto" id="est-meses-tabla"></div>
+            </div>
+
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-bottom:24px">
+                <div class="pipeline" style="margin-bottom:0">
+                    <div class="pipeline-title">Falta cobrar</div>
+                    <div id="est-lista-cobrar"></div>
+                </div>
+                <div class="pipeline" style="margin-bottom:0">
+                    <div class="pipeline-title">Hace rato que no compran (+60 días)</div>
+                    <div id="est-dormidos"></div>
+                </div>
+                <div class="pipeline" style="margin-bottom:0">
+                    <div class="pipeline-title" id="est-sin-costo-titulo">Entregados sin costo cargado</div>
+                    <div id="est-sin-costo"></div>
+                </div>
             </div>
 
             <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;margin-bottom:32px">
@@ -1356,6 +1408,10 @@
                 <div class="pipeline">
                     <div class="pipeline-title">Productos más pedidos</div>
                     <div id="est-productos"></div>
+                </div>
+                <div class="pipeline">
+                    <div class="pipeline-title">Ganancia por producto</div>
+                    <div id="est-ganancia-prod"></div>
                 </div>
             </div>
         </div>
@@ -3162,6 +3218,160 @@ function filtrarPorPeriodo(items, dateField) {
     });
 }
 
+// ─── Estadísticas: clientes, cobros, costos y meta ───
+
+// Meta de venta del mes: columna tarifa_config.meta_mensual; si no existe, queda guardada en este navegador.
+let metaMensual = localStorage.getItem('amg_meta_mensual') ? Number(localStorage.getItem('amg_meta_mensual')) : null;
+
+async function editarMetaMensual() {
+    const txt = prompt('¿Cuánto querés vender por mes? (solo el número, ej. 600000)', metaMensual || '');
+    if (txt === null) return;
+    const v = parseInt(String(txt).replace(/\D/g, ''), 10);
+    metaMensual = v > 0 ? v : null;
+    localStorage.setItem('amg_meta_mensual', metaMensual || '');
+    const { error } = await sb.from('tarifa_config').update({ meta_mensual: metaMensual }).eq('id', 1);
+    if (error) console.warn('meta_mensual no se guardó en Supabase (¿falta la columna?), queda en este navegador', error.message);
+    renderEstadisticas();
+}
+
+// Cliente de un pedido: por id si está vinculado, si no por nombre.
+function clienteKey(p) {
+    if (p.cliente_id) return 'id:' + p.cliente_id;
+    const n = (p.cliente_nombre || '').trim().toLowerCase();
+    return n ? 'n:' + n : null;
+}
+
+// Costo de un pedido con el mismo criterio que Tarifa: materiales auto (medidas × precio del material) o manual, más mano de obra.
+function costoPedido(p) {
+    const mats = getTarifaMateriales();
+    let mat = p.costo_materiales || 0;
+    if (p.ancho_cm && p.alto_cm && p.cantidad && p.material_tipo && mats[p.material_tipo])
+        mat = (p.ancho_cm * p.alto_cm * p.cantidad) / 10000 * mats[p.material_tipo];
+    const mo = p.costo_mo || 0;
+    return { mat, mo, tiene: mat > 0 };
+}
+
+// Fecha del primer pedido de cada cliente (para saber si un pedido es de alguien que vuelve)
+function primerosPedidos() {
+    const prim = {};
+    allPedidos.forEach(p => {
+        const k = clienteKey(p), d = new Date(p.created_at);
+        if (!k || isNaN(d)) return;
+        if (!prim[k] || d < prim[k]) prim[k] = d;
+    });
+    return prim;
+}
+
+function diasDesde(d) { return Math.floor((Date.now() - new Date(d)) / 86400000); }
+
+function renderExtrasEstadisticas(pedidos) {
+    const plata = n => hideMontos ? '$***' : formatPeso(n);
+    const prim = primerosPedidos();
+    const vendidoTotal = pedidos.reduce((s, p) => s + (p.precio_cliente || 0), 0);
+
+    // Venta de clientes que vuelven (en el período): pedidos de clientes que ya habían comprado antes
+    const deVuelta = pedidos.filter(p => { const k = clienteKey(p); return k && prim[k] < new Date(p.created_at) - 1000; });
+    const ventaVuelta = deVuelta.reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const cliPer = new Set(pedidos.map(clienteKey).filter(Boolean));
+    const cliVuelta = new Set(deVuelta.map(clienteKey));
+    document.getElementById('est-vuelven').textContent = vendidoTotal ? Math.round(ventaVuelta / vendidoTotal * 100) + '%' : '—';
+    document.getElementById('est-vuelven-sub').textContent = cliPer.size
+        ? `${cliVuelta.size} de ${cliPer.size} clientes ya habían comprado antes` : 'Sin pedidos en el período';
+
+    // Por cobrar (siempre todo, no depende del período)
+    const sinCobrar = allPedidos.filter(p => !p.cobrado && (p.precio_cliente || 0) > 0)
+        .sort((a, b) => new Date(a.created_at) - new Date(b.created_at));
+    const totalSinCobrar = sinCobrar.reduce((s, p) => s + p.precio_cliente, 0);
+    document.getElementById('est-porcobrar').textContent = plata(totalSinCobrar);
+    document.getElementById('est-porcobrar-sub').textContent = sinCobrar.length
+        ? `${sinCobrar.length} pedido${sinCobrar.length !== 1 ? 's' : ''} · el más viejo de hace ${diasDesde(sinCobrar[0].created_at)} días` : 'Todo cobrado 🎉';
+    document.getElementById('est-lista-cobrar').innerHTML = sinCobrar.length
+        ? sinCobrar.slice(0, 8).map(p => {
+            const dias = diasDesde(p.created_at);
+            return `<div class="est-fila" onclick="editPedido('${p.id}')">
+                <div class="t"><b>${esc(p.cliente_nombre || 'Sin nombre')}</b><span>${esc(p.descripcion || '')}</span></div>
+                <div class="m">${plata(p.precio_cliente)}<small style="${dias > 30 ? 'color:var(--red);font-weight:700' : ''}">hace ${dias} días</small></div>
+            </div>`; }).join('') + (sinCobrar.length > 8 ? `<div class="est-sub" style="padding:8px 6px">y ${sinCobrar.length - 8} más</div>` : '')
+        : '<div class="est-vacio">No hay nada pendiente de cobro</div>';
+
+    // Cliente más grande del período
+    const porCli = {};
+    pedidos.forEach(p => { const k = clienteKey(p); if (!k) return;
+        porCli[k] = porCli[k] || { nombre: p.cliente_nombre || 'Sin nombre', monto: 0 }; porCli[k].monto += (p.precio_cliente || 0); });
+    const top = Object.values(porCli).sort((a, b) => b.monto - a.monto)[0];
+    const topEl = document.getElementById('est-top');
+    if (top && vendidoTotal) {
+        const pct = Math.round(top.monto / vendidoTotal * 100);
+        topEl.textContent = pct + '%';
+        topEl.className = 'card-value' + (pct >= 30 ? ' orange' : '');
+        document.getElementById('est-top-sub').textContent = `${top.nombre} · ${plata(top.monto)}${pct >= 30 ? ' · mucho peso en un solo cliente' : ''}`;
+    } else { topEl.textContent = '—'; topEl.className = 'card-value'; document.getElementById('est-top-sub').textContent = ''; }
+
+    // Hace rato que no compran: último pedido hace más de 60 días, ordenados por lo que compraron en total
+    const cli = {};
+    allPedidos.forEach(p => { const k = clienteKey(p); if (!k) return;
+        const d = new Date(p.created_at);
+        cli[k] = cli[k] || { nombre: p.cliente_nombre || 'Sin nombre', ultima: d, total: 0, n: 0 };
+        if (d >= cli[k].ultima) { cli[k].ultima = d; cli[k].nombre = p.cliente_nombre || cli[k].nombre; }
+        cli[k].total += (p.precio_cliente || 0); cli[k].n++; });
+    const dormidos = Object.values(cli).filter(c => diasDesde(c.ultima) > 60).sort((a, b) => b.total - a.total);
+    document.getElementById('est-dormidos').innerHTML = dormidos.length
+        ? dormidos.slice(0, 8).map(c => `<div class="est-fila" onclick="irAPedidosPorCliente(this.dataset.nombre)" data-nombre="${esc(c.nombre)}">
+                <div class="t"><b>${esc(c.nombre)}</b><span>último pedido: ${c.ultima.toLocaleDateString('es-AR')} · hace ${diasDesde(c.ultima)} días</span></div>
+                <div class="m">${plata(c.total)}<small>${c.n} pedido${c.n !== 1 ? 's' : ''}</small></div>
+            </div>`).join('') + (dormidos.length > 8 ? `<div class="est-sub" style="padding:8px 6px">y ${dormidos.length - 8} más</div>` : '')
+        : '<div class="est-vacio">Todos compraron en los últimos 60 días</div>';
+
+    // Entregados sin costo cargado (los más nuevos primero: son los más fáciles de recordar)
+    const sinCosto = allPedidos.filter(p => p.estado === 'entregado' && (p.precio_cliente || 0) > 0 && !costoPedido(p).tiene)
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+    const conCostoN = allPedidos.filter(p => p.estado === 'entregado' && costoPedido(p).tiene).length;
+    document.getElementById('est-sin-costo-titulo').textContent = `Entregados sin costo cargado (${sinCosto.length})`;
+    document.getElementById('est-sin-costo').innerHTML = sinCosto.length
+        ? `<div class="est-sub" style="margin:-8px 0 6px">Con costo: ${conCostoN} de ${conCostoN + sinCosto.length}. Cargalo en el pedido (costo de materiales) para ver la ganancia real.</div>`
+          + sinCosto.slice(0, 7).map(p => `<div class="est-fila" onclick="editPedido('${p.id}')">
+                <div class="t"><b>${esc(p.cliente_nombre || 'Sin nombre')}</b><span>${esc(p.descripcion || '')}</span></div>
+                <div class="m">${plata(p.precio_cliente)}<small>${new Date(p.created_at).toLocaleDateString('es-AR')}</small></div>
+            </div>`).join('') + (sinCosto.length > 7 ? `<div class="est-sub" style="padding:8px 6px">y ${sinCosto.length - 7} más</div>` : '')
+        : '<div class="est-vacio">Todos los entregados tienen costo ✓</div>';
+
+    // Ganancia por producto (solo pedidos del período con costo cargado)
+    const gp = {};
+    pedidos.filter(p => costoPedido(p).tiene && (p.precio_cliente || 0) > 0).forEach(p => {
+        const k = p.tipo_producto?.trim() || 'Sin clasificar', c = costoPedido(p);
+        gp[k] = gp[k] || { tipo: k, n: 0, venta: 0, gan: 0 };
+        gp[k].n++; gp[k].venta += p.precio_cliente; gp[k].gan += p.precio_cliente - c.mat - c.mo; });
+    const gps = Object.values(gp).sort((a, b) => b.gan - a.gan);
+    document.getElementById('est-ganancia-prod').innerHTML = gps.length
+        ? gps.slice(0, 6).map(g => { const mg = Math.round(g.gan / g.venta * 100);
+            return `<div class="est-fila" style="cursor:default">
+                <div class="t"><b>${esc(g.tipo)}</b><span>${g.n} pedido${g.n !== 1 ? 's' : ''} con costo · vendido ${plata(g.venta)}</span></div>
+                <div class="m" style="color:${g.gan >= 0 ? '#16a34a' : 'var(--red)'}">${plata(g.gan)}<small>margen ${mg}%</small></div>
+            </div>`; }).join('') + '<div class="est-sub" style="padding:8px 6px">Solo cuenta pedidos con costo cargado.</div>'
+        : '<div class="est-vacio">Todavía no hay pedidos con costo en el período</div>';
+
+    // Meta del mes (siempre el mes en curso)
+    const now = new Date();
+    const vendidoMes = allPedidos.filter(p => { const d = new Date(p.created_at); return d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth(); })
+        .reduce((s, p) => s + (p.precio_cliente || 0), 0);
+    const metaEl = document.getElementById('est-meta'), barra = document.getElementById('est-meta-barra'), ritmo = document.getElementById('est-meta-ritmo');
+    if (metaMensual) {
+        const diasMes = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+        const esperado = metaMensual * now.getDate() / diasMes;
+        const pct = Math.round(vendidoMes / metaMensual * 100);
+        metaEl.textContent = pct + '%';
+        metaEl.className = 'card-value' + (vendidoMes >= esperado ? ' green' : ' orange');
+        barra.style.width = Math.min(pct, 100) + '%';
+        ritmo.style.display = ''; ritmo.style.left = Math.min(esperado / metaMensual * 100, 100) + '%';
+        const dif = vendidoMes - esperado;
+        document.getElementById('est-meta-sub').textContent = `${plata(vendidoMes)} de ${plata(metaMensual)} · `
+            + (vendidoMes >= metaMensual ? '¡meta cumplida!' : dif >= 0 ? `vas ${plata(Math.round(dif))} adelantado` : `vas ${plata(Math.round(-dif))} atrasado para hoy`);
+    } else {
+        metaEl.textContent = '—'; metaEl.className = 'card-value'; barra.style.width = '0'; ritmo.style.display = 'none';
+        document.getElementById('est-meta-sub').textContent = 'Tocá "editar" para poner cuánto querés vender por mes';
+    }
+}
+
 // Fecha de un gasto ('YYYY-MM-DD') como fecha local, para que el día 1 no caiga en el mes anterior.
 function fechaLocal(s) {
     if (typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s)) { const [a, b, c] = s.split('-').map(Number); return new Date(a, b - 1, c); }
@@ -3184,13 +3394,20 @@ function renderVentasMesAMes() {
     };
 
     // Meses desde VENTAS_DESDE hasta el actual
+    const prim = primerosPedidos();
     const meses = [];
     for (let d = new Date(VENTAS_DESDE); d <= now; d = new Date(d.getFullYear(), d.getMonth() + 1, 1)) {
         const y = d.getFullYear(), m = d.getMonth();
         const ps = delMes(allPedidos, 'created_at', y, m);
         const gs = delMes(allGastos, 'fecha', y, m);
+        const inicio = new Date(y, m, 1);
+        const clis = new Set(ps.map(clienteKey).filter(Boolean));
+        const vuelven = [...clis].filter(k => prim[k] < inicio).length;
+        const conCosto = ps.filter(p => costoPedido(p).tiene && (p.precio_cliente || 0) > 0);
+        const gan = conCosto.reduce((s, p) => { const c = costoPedido(p); return s + p.precio_cliente - c.mat - c.mo; }, 0);
         meses.push({ y, m, ventas: vendido(ps), cobrado: vendido(ps.filter(p => p.cobrado)), pedidos: ps.length,
-                     gastos: gs.reduce((s, g) => s + (g.monto || 0), 0), actual: y === now.getFullYear() && m === now.getMonth() });
+                     gastos: gs.reduce((s, g) => s + (g.monto || 0), 0), actual: y === now.getFullYear() && m === now.getMonth(),
+                     nuevos: clis.size - vuelven, vuelven, gan, conCosto: conCosto.length });
     }
 
     // Barras
@@ -3218,12 +3435,15 @@ function renderVentasMesAMes() {
             <td ${td}>${x.pedidos ? plata(Math.round(x.ventas / x.pedidos)) : '—'}</td>
             <td ${td}>${plata(x.cobrado)}</td>
             <td ${td}>${plata(x.gastos)}</td>
+            <td ${td}>${x.nuevos}</td>
+            <td ${td}>${x.vuelven}</td>
+            <td ${td}>${x.conCosto ? `${plata(x.gan)} <span style="font-size:11px;color:var(--gray-500)" title="Pedidos con costo cargado">(${x.conCosto}/${x.pedidos})</span>` : '<span style="color:var(--gray-500)">sin costos</span>'}</td>
         </tr>`;
     }).reverse().join('');
     document.getElementById('est-meses-tabla').innerHTML = `
         <table style="width:100%;border-collapse:collapse;font-size:13px">
             <thead><tr><th style="text-align:left;padding:6px 8px;font-size:11px;color:var(--gray-500);text-transform:uppercase;letter-spacing:.04em">Mes</th>
-                <th ${th}>Vendido</th><th ${th}>vs mes anterior</th><th ${th}>Pedidos</th><th ${th}>Ticket promedio</th><th ${th}>Cobrado</th><th ${th}>Gastos</th></tr></thead>
+                <th ${th}>Vendido</th><th ${th}>vs mes anterior</th><th ${th}>Pedidos</th><th ${th}>Ticket promedio</th><th ${th}>Cobrado</th><th ${th}>Gastos</th><th ${th}>Clientes nuevos</th><th ${th}>Vuelven</th><th ${th} title="Precio menos costo, solo de los pedidos con costo cargado">Ganancia est.</th></tr></thead>
             <tbody>${filas}</tbody>
         </table>`;
 
@@ -3332,6 +3552,7 @@ function renderEstadisticas() {
     // Ventas mes a mes — siempre sobre allPedidos/allGastos, no filtrado por período
     llenarSelectorMes();
     renderVentasMesAMes();
+    renderExtrasEstadisticas(pedidos);
 }
 
 // ─── TABLE ────────────────────────────────────────────────────────────────────
@@ -5771,6 +5992,7 @@ document.addEventListener('click', e => {
 async function loadTarifaConfig() {
     const { data } = await sb.from('tarifa_config').select('*').eq('id', 1).single();
     if (data) tarifaConfig = { valor_hora: data.valor_hora, margen: data.margen, materiales: data.materiales || {}, tiempos_mo: data.tiempos_mo || {} };
+    if (data && data.meta_mensual != null) metaMensual = Number(data.meta_mensual);
     refrescarAvisosCosto();
     const valorHora = tarifaConfig.valor_hora || 0;
     if (valorHora > 0) {
