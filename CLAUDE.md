@@ -41,7 +41,8 @@ producción, costos y cobros. Desplegado en `gestion.amandagraficos.store`.
 - `stock` — insumos (nombre, etc.).
 - `envios_plotter` — registro de envíos al plotter.
 - `tarifa_config` — config única (id = 1): `valor_hora`, `margen` (margen objetivo en %),
-  `materiales` (objeto con precio por m² según tipo de material).
+  `materiales` (objeto con precio por m² según tipo de material), `meta_mensual` (meta de venta
+  del mes que se ve en Estadísticas; si falta, el front la guarda en localStorage).
 
 ---
 
