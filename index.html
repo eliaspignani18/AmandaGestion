@@ -482,8 +482,11 @@
         .trab-varios.listo { opacity: .6; }
         .trab-head { display: flex; align-items: center; gap: 14px; font-size: 13px; }
         .trab-head b { flex: 1; }
-        .trab-head label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; margin: 0; }
-        .trab-head input[type=checkbox] { width: 17px; height: 17px; margin: 0; }
+        .trab-head select.trab-estado { width: auto; padding: 5px 10px; font-size: 13px; font-weight: 600; border-radius: 999px; }
+        .trab-estado.enviado { border-color: #a855f7; } .trab-estado.listo { border-color: #eab308; } .trab-estado.entregado { border-color: #22c55e; }
+        .trab-linea { display: flex; gap: 4px; }
+        .trab-linea span { max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+        .trab-linea.entregado { color: var(--gray-500); } .trab-linea.pendiente { font-weight: 700; }
         .trab-ayuda { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
         .trab-lista { font-size: 12px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
         @media (max-width: 560px) { .trab { grid-template-columns: 1fr; } .trab-head { flex-wrap: wrap; } }
@@ -3434,7 +3437,7 @@ function clienteKey(p) {
 
 // ─── TRABAJOS DE UN PEDIDO ───
 // Un pedido puede tener varios trabajos (columna trabajos, jsonb), uno por plotter / material:
-// [{ plotter, tipo, material, largo: cm en el rollo, hojas: A4, listo, enviado, medidas: [{ d: qué es, c: cantidad, w: ancho, h: alto }] }]
+// [{ plotter, tipo, material, largo: cm en el rollo, hojas: A4, listo, enviado, entregado, medidas: [{ d: qué es, c: cantidad, w: ancho, h: alto }] }]
 // Si no tiene, es un solo trabajo guardado en las columnas de siempre. Leer SIEMPRE con trabajosDe(p).
 function trabajosDe(p) {
     if (Array.isArray(p.trabajos) && p.trabajos.length) return p.trabajos;
@@ -3446,6 +3449,20 @@ function medidasDe(p) { return trabajosDe(p).flatMap(tr => tr.medidas || []); }
 // m² netos: suma de todas las medidas (sin espacios entre piezas)
 function areaMedidas(ms) { return ms.reduce((s, m) => s + (m.w && m.h ? m.w * m.h * (m.c || 1) / 10000 : 0), 0); }
 function areaPedido(p) { return areaMedidas(medidasDe(p)); }
+
+// Estado de cada trabajo. Se guarda en 3 marcas (enviado, listo, entregado); entregado implica listo
+const TRAB_ESTADOS = [['pendiente', 'Pendiente', '○'], ['enviado', 'Mandado', '➜'], ['listo', 'Listo', '✓'], ['entregado', 'Entregado', '✓']];
+function trabEstado(tr) { return tr.entregado ? 'entregado' : tr.listo ? 'listo' : tr.enviado ? 'enviado' : 'pendiente'; }
+// Renglones de la lista de pedidos: "✓ comunes · entregado". El plotter se nombra solo si no es el mismo para todos
+function trabResumen(p) {
+    const ts = trabajosDe(p), varios = new Set(ts.map(tr => tr.plotter || '')).size > 1;
+    return ts.map(tr => {
+        const que = (tr.medidas || []).map(m => m.d).filter(Boolean).join(', ');
+        const nombre = (varios ? [tr.plotter, que] : [que || matNombre(tr.material) || tr.plotter]).filter(Boolean).join(': ') || 'Sin plotter';
+        const [k, label, icono] = TRAB_ESTADOS.find(e => e[0] === (p.estado === 'entregado' ? 'entregado' : trabEstado(tr)));
+        return `<div class="trab-linea ${k}" title="${esc(nombre)}${tr.plotter ? ' · ' + esc(tr.plotter) : ''}"><span>${icono} ${esc(nombre)}</span> · ${label.toLowerCase()}</div>`;
+    }).join('');
+}
 
 // Materiales impresos en casa: se llaman "Casa · …" y su precio es por hoja A4 (papel + tinta)
 const CASA = 'Casa · ';
@@ -3880,7 +3897,7 @@ function buildTable(pedidos, hidePrices = false) {
                             }
                         </td>
                         <td>${trabajosDe(p).length > 1
-                            ? `<div class="trab-lista" onclick="editPedido('${p.id}')" title="Abrir el pedido">${trabajosDe(p).map(tr => `<div${tr.listo ? ' class="text-gray"' : ''}>${tr.listo ? '✓' : '○'} ${esc(tr.plotter || matNombre(tr.material) || 'Sin plotter')}${tr.enviado && !tr.listo ? ' <span class="text-gray">· mandado</span>' : ''}</div>`).join('')}</div>`
+                            ? `<div class="trab-lista" onclick="editPedido('${p.id}')" title="Abrir el pedido">${trabResumen(p)}</div>`
                             : `<input type="text" class="plotter-input" list="plotter-options" value="${esc(p.plotter_usado || '')}" placeholder="—" onchange="cambiarPlotter('${p.id}', this.value)" onclick="event.stopPropagation()">`}</td>
                         <td class="col-ingresado">${(p.fecha_pedido || p.created_at) ? fechaIngresado(p.fecha_pedido || p.created_at) : '<span class="text-gray">—</span>'}</td>
                         <td>${badgeEntrega(p)}</td>
@@ -4070,7 +4087,7 @@ const ICONO_X = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><li
 
 function trabSet(items) {
     trabItems = (items?.length ? items : [{}]).map(tr => ({
-        plotter: tr.plotter || '', tipo: tr.tipo || '', material: tr.material || '', largo: tr.largo ?? '', hojas: tr.hojas ?? '', listo: !!tr.listo, enviado: !!tr.enviado,
+        plotter: tr.plotter || '', tipo: tr.tipo || '', material: tr.material || '', largo: tr.largo ?? '', hojas: tr.hojas ?? '', listo: !!tr.listo, enviado: !!tr.enviado, entregado: !!tr.entregado,
         med: tr.medidas?.length ? tr.medidas.map(m => ({ c: m.c ?? '', d: m.d || '', w: m.w ?? '', h: m.h ?? '' })) : [{ ...MED_VACIA }]
     }));
     trabRender();
@@ -4078,10 +4095,11 @@ function trabSet(items) {
 function trabRender() {
     const varios = trabItems.length > 1;
     document.getElementById('trab-items').innerHTML = trabItems.map((tr, t) => `
-        <div class="trab${varios ? ' trab-varios' : ''}${varios && tr.listo ? ' listo' : ''}">
+        <div class="trab${varios ? ' trab-varios' : ''}${varios && tr.entregado ? ' listo' : ''}">
             ${varios ? `<div class="trab-head full"><b>Trabajo ${t + 1}</b>
-                ${esCasa(tr.material) ? '' : `<label title="Ya se mandó al plotter: sale de la cola"><input type="checkbox" ${tr.enviado ? 'checked' : ''} onchange="trabCampo(${t},'enviado',this.checked)"> Mandado</label>`}
-                <label title="Este trabajo ya está terminado"><input type="checkbox" ${tr.listo ? 'checked' : ''} onchange="trabCampo(${t},'listo',this.checked); trabRender()"> Listo</label>
+                <select class="trab-estado ${trabEstado(tr)}" aria-label="Estado del trabajo ${t + 1}" onchange="trabSetEstado(${t},this.value)">
+                    ${TRAB_ESTADOS.filter(([k]) => k !== 'enviado' || !esCasa(tr.material)).map(([k, label]) => `<option value="${k}"${k === trabEstado(tr) ? ' selected' : ''}>${label}</option>`).join('')}
+                </select>
                 <button type="button" class="delete-row-btn" onclick="trabQuitar(${t})" title="Quitar trabajo" aria-label="Quitar trabajo">${ICONO_X}</button></div>` : ''}
             <div class="form-group">
                 <label>Plotter utilizado</label>
@@ -4133,13 +4151,18 @@ function trabTotales(t) {
     document.getElementById('trab-costo-' + t).textContent = costo ? `Costo del material: ${hideMontos ? '$***' : formatPeso(Math.round(costo))}` : 'Los precios se cargan en Lista de precios.';
 }
 function trabCampo(t, campo, valor) { trabItems[t][campo] = valor; trabTotales(t); }
+function trabSetEstado(t, estado) {
+    Object.assign(trabItems[t], { entregado: estado === 'entregado', listo: estado === 'listo' || estado === 'entregado', enviado: estado === 'enviado' });
+    trabRender();
+}
 function trabMaterial(t, valor) {
+    if (esCasa(valor)) trabItems[t].enviado = false;
     trabItems[t].material = valor;
     if (esCasa(valor) && !trabItems[t].plotter.trim()) trabItems[t].plotter = 'Amanda Gráficos';
     trabRender();
 }
 function trabAgregar() {
-    trabItems.push({ plotter: '', tipo: trabItems[0]?.tipo || '', material: '', largo: '', hojas: '', listo: false, enviado: false, med: [{ ...MED_VACIA }] });
+    trabItems.push({ plotter: '', tipo: trabItems[0]?.tipo || '', material: '', largo: '', hojas: '', listo: false, enviado: false, entregado: false, med: [{ ...MED_VACIA }] });
     trabRender();
     document.querySelector('#trab-items .trab:last-child .form-group input')?.focus();
 }
@@ -4170,7 +4193,7 @@ function trabLimpio(tr) {
     const casa = esCasa(tr.material);
     return {
         plotter: tr.plotter.trim() || null, tipo: tr.tipo.trim() || null, material: tr.material || null,
-        largo: casa ? null : parseFloat(tr.largo) || null, hojas: casa ? parseFloat(tr.hojas) || null : null, listo: tr.listo, enviado: !casa && tr.enviado,
+        largo: casa ? null : parseFloat(tr.largo) || null, hojas: casa ? parseFloat(tr.hojas) || null : null, listo: tr.listo, enviado: !casa && tr.enviado, entregado: tr.entregado,
         medidas: tr.med.map(m => ({ d: String(m.d).trim(), c: parseInt(m.c) || null, w: parseFloat(m.w) || null, h: parseFloat(m.h) || null })).filter(m => m.d || m.c || m.w || m.h)
     };
 }
@@ -4190,7 +4213,7 @@ function trabColumnas() {
         ancho_cm:        meds.length === 1 ? meds[0].w : null,
         alto_cm:         meds.length === 1 ? meds[0].h : null,
         medidas:         meds.length > 1 || meds[0]?.d ? meds : null,
-        trabajos:        !uno ? ts : uno.hojas ? [{ ...uno, listo: false, enviado: false }] : null,
+        trabajos:        !uno ? ts : uno.hojas ? [{ ...uno, listo: false, enviado: false, entregado: false }] : null,
     };
 }
 
@@ -4283,6 +4306,10 @@ async function savePedido() {
         nota_cierre:          document.getElementById('f-nota-cierre').value.trim() || null,
         sena:                 parseFloat(document.getElementById('f-sena').value) || null,
     };
+
+    // Si ya se entregaron todos los trabajos, ofrecer cerrar el pedido
+    if (payload.trabajos?.length > 1 && payload.estado !== 'entregado' && payload.trabajos.every(tr => tr.entregado)
+        && await confirmModal('Ya entregaste todos los trabajos. ¿Paso el pedido a Entregado?', 'Sí, pasar a Entregado', 'btn-primary')) payload.estado = 'entregado';
 
     const previo = id ? allPedidos.find(x => x.id === id) : null;
     if (!previo || previo.estado !== payload.estado) payload.estado_cambiado_at = new Date().toISOString();
@@ -8053,7 +8080,7 @@ function colaGrupos() {
         else if (dias !== null && dias <= 2)  { g.nivel = 'amarillo'; g.estado = `Mandar ${dias === 1 ? 'mañana' : 'en 2 días'} (${colaFechaCorta(g.mandar)})`; }
         else if (g.largo >= COLA_ANCHO_ROLLO) { g.nivel = 'amarillo'; g.estado = 'Ya junta 1 m o más: conviene mandar'; }
         else { g.nivel = 'verde'; g.estado = g.mandar ? `Puede esperar · mandar antes del ${colaFechaCorta(g.mandar)}` : 'Puede esperar (sin fecha de entrega)'; }
-        if (g.plotter === 'propio') { g.nivel = 'verde'; g.estado = g.pedidos.some(p => p._varios) ? 'Se imprime en casa: tildalo como listo en el pedido' : 'No va al plotter: pasalo a "En preparación"'; }
+        if (g.plotter === 'propio') { g.nivel = 'verde'; g.estado = g.pedidos.some(p => p._varios) ? 'Se imprime en casa: marcalo como Listo en el pedido' : 'No va al plotter: pasalo a "En preparación"'; }
         if (g.plotter === 'sin') g.estado += ' · elegí el material o el plotter en el pedido';
         g.orden = { rojo: 0, amarillo: 1, verde: 2 }[g.nivel];
         return g;
