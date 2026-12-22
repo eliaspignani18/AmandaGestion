@@ -65,6 +65,8 @@ Datos del cliente / pedido:
 - `estado_cambiado_at` — cuándo cambió el estado por última vez (lo completa el front en `cambiarEstado` y en `savePedido` si es nuevo o cambió el estado). Se usa para la alerta "sin movimiento" (`diasSinMovimiento`, campanita al lado del cliente): no entregado y (a) estado quieto 5 días o más, o (b) entrega en 3 días o menos (o vencida) y estado quieto 3 días o más. Si es null, se toma la fecha de carga.
 - `cargado_por` — Eli o Sofi (quién lo cargó)
 - `origen`, `tipo_producto`
+- `medidas` (jsonb) — desglose por tamaño: `[{d: qué es, c: cantidad, w: ancho cm, h: alto cm}]`. Solo con varias medidas (o una con nombre); ahí `cantidad` = total y `ancho_cm`/`alto_cm` quedan null. Leer siempre con `medidasDe(p)` / `areaPedido(p)`.
+- `largo_lamina_cm` — largo en el rollo de 1 m. Si está, el costo del material sale de ahí (`materialM2(p)`); si no, de las medidas.
 - `presupuesto` (jsonb) — ítems del "Presupuesto para el cliente": `[{c: cantidad, d: qué es, p: precio, r: regalo}]`. Arma el mensaje de WhatsApp (presupuesto / entrega) en el formulario del pedido; el Cotizador lo llena con "Pasar al pedido". Solo se manda si hay ítems (no falla si la columna no existe).
 
 Datos para costo y producción:
@@ -101,8 +103,8 @@ Datos para costo y producción:
 El costo de un pedido **NO es un solo campo**. Se compone de:
 
 - **Materiales** (`costo_materiales`): se puede cargar a mano, o el sistema lo calcula
-  solo como `área (m²) × precio por m²` del tipo de material, usando `ancho_cm`,
-  `alto_cm`, `cantidad` y la tabla `tarifa_config.materiales`.
+  solo como `m² de material × precio por m²` del tipo de material (`materialM2(p)`: largo en el rollo si está,
+  si no la suma de las medidas) y la tabla `tarifa_config.materiales`.
 - **Mano de obra** (`costo_mo`): se autocalcula como
   `((minutos_diseno + minutos_corte) / 60) × valor_hora`, con el `valor_hora` de
   `tarifa_config`.

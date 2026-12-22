@@ -468,6 +468,14 @@
         .presu-row { margin-bottom: 6px; }
         .presu-row input[type=checkbox] { width: 18px; height: 18px; justify-self: center; }
         .presu-row.regalo input[type=text] { color: var(--gray-500); }
+        .med-row { display: grid; grid-template-columns: 64px minmax(0,1fr) 72px 72px 24px; gap: 8px; align-items: center; margin-bottom: 6px; }
+        .med-row input { width: 100%; min-width: 0; box-sizing: border-box; padding-left: 10px; padding-right: 6px; }
+        .med-head { font-size: 11px; font-weight: 600; color: var(--gray-500); }
+        .med-pie { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+        #f-area-preview { font-size: 13px; font-weight: 600; }
+        @media (max-width: 560px) { .med-row { grid-template-columns: 58px minmax(0,1fr) 54px 54px 22px; gap: 5px; } .med-row input { padding-left: 8px; padding-right: 4px; } }
+        .med-row input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+        .med-row input[type=number]::-webkit-inner-spin-button, .med-row input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
         .presu-total { margin-top: 12px; font-size: 16px; text-align: right; }
         .presu-aviso { margin-top: 8px; font-size: 13px; color: #ea580c; text-align: right; }
         @media (max-width: 900px) { .presu-cols { grid-template-columns: 1fr; } }
@@ -1735,18 +1743,14 @@
                         <label>Tipo de producto</label>
                         <input type="text" id="f-tipo-producto" placeholder="Ej: stickers, planchitas, lona..." onchange="autoFillMinutos(true)">
                     </div>
-                    <div class="form-group">
-                        <label>Cantidad</label>
-                        <input type="number" id="f-cantidad" placeholder="0" step="1" min="0" oninput="calcularArea(); autoFillMinutos(true)">
-                    </div>
-                    <div class="form-group">
-                        <label>Ancho del trabajo (cm)</label>
-                        <input type="number" id="f-ancho-cm" placeholder="0" step="0.1" min="0" oninput="calcularArea()">
-                    </div>
-                    <div class="form-group">
-                        <label>Alto del trabajo (cm)</label>
-                        <input type="number" id="f-alto-cm" placeholder="0" step="0.1" min="0" oninput="calcularArea()">
-                        <span id="f-area-preview" style="font-size:12px;color:var(--gray-500);margin-top:2px"></span>
+                    <div class="form-group full">
+                        <label>Medidas</label>
+                        <div class="med-row med-head"><span>Cant.</span><span>Qué es (opcional)</span><span>Ancho cm</span><span>Alto cm</span><span></span></div>
+                        <div id="med-items"></div>
+                        <div class="med-pie">
+                            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="medAgregar()">＋ Agregar medida</button>
+                            <span id="f-area-preview"></span>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>Material</label>
@@ -1756,7 +1760,7 @@
                     <div class="form-group">
                         <label>Largo en el rollo (cm)</label>
                         <input type="number" id="f-largo-lamina" placeholder="Ej: 17" step="0.1" min="0">
-                        <span style="font-size:12px;color:var(--gray-500);margin-top:2px">Lo que ocupa la lámina en el rollo de 1 m. Para la cola del plotter.</span>
+                        <span style="font-size:12px;color:var(--gray-500);margin-top:2px">Lo que ocupa la lámina en el rollo de 1 m. Si lo cargás, el costo del material sale de acá (cuenta espacios y repuestos).</span>
                     </div>
                     <div class="form-group">
                         <label>Cargado por</label>
@@ -3214,8 +3218,7 @@ function renderDashboard() {
         .filter(p => (p.tipo_producto || '').toLowerCase().includes('sticker'))
         .reduce((s, p) => s + (p.cantidad || 0), 0);
     const totalM2 = impresos.reduce((s, p) => {
-        if (p.ancho_cm && p.alto_cm) return s + (p.ancho_cm * p.alto_cm * (p.cantidad || 1) / 10000);
-        return s;
+        return s + areaPedido(p);
     }, 0);
     document.getElementById('stat-trabajos').textContent = entregados.length;
     document.getElementById('stat-unidades').textContent = totalUnidades.toLocaleString('es-AR');
@@ -3438,12 +3441,27 @@ function clienteKey(p) {
     return n ? 'n:' + n : null;
 }
 
-// Costo de un pedido con el mismo criterio que Tarifa: materiales auto (medidas × precio del material) o manual, más mano de obra.
+// Medidas de un pedido: el desglose (columna medidas, jsonb: [{ d: qué es, c: cantidad, w: ancho, h: alto }])
+// o, si no tiene, la medida única de cantidad / ancho_cm / alto_cm.
+function medidasDe(p) {
+    if (Array.isArray(p.medidas) && p.medidas.length) return p.medidas;
+    return p.cantidad || p.ancho_cm || p.alto_cm ? [{ d: '', c: p.cantidad, w: p.ancho_cm, h: p.alto_cm }] : [];
+}
+// m² netos: suma de todas las medidas (sin espacios entre piezas)
+function areaMedidas(ms) { return ms.reduce((s, m) => s + (m.w && m.h ? m.w * m.h * (m.c || 1) / 10000 : 0), 0); }
+function areaPedido(p) { return areaMedidas(medidasDe(p)); }
+// m² de material que se pagan: el largo en el rollo de 1 m si está cargado; si no, los netos (con cantidad)
+function materialM2(p) {
+    if (p.largo_lamina_cm > 0) return p.largo_lamina_cm / 100;
+    return p.cantidad ? areaPedido(p) : 0;
+}
+
+// Costo de un pedido con el mismo criterio que Tarifa: materiales auto (m² de material × precio del material) o manual, más mano de obra.
 function costoPedido(p) {
     const mats = getTarifaMateriales();
     let mat = p.costo_materiales || 0;
-    if (p.ancho_cm && p.alto_cm && p.cantidad && p.material_tipo && mats[p.material_tipo])
-        mat = (p.ancho_cm * p.alto_cm * p.cantidad) / 10000 * mats[p.material_tipo];
+    const m2 = materialM2(p);
+    if (m2 && p.material_tipo && mats[p.material_tipo]) mat = m2 * mats[p.material_tipo];
     const mo = p.costo_mo || 0;
     const extra = p.costo_extra || 0;   // gasto de más al hacerlo (desperdicio, reimpresión), del cierre del pedido
     return { mat, mo, extra, tiene: mat > 0 };
@@ -3991,11 +4009,11 @@ function resetForm() {
     document.getElementById('btn-delete').style.display = 'none';
     document.getElementById('form-error').style.display = 'none';
     ['f-nombre','f-whatsapp','f-fecha-pedido','f-fecha-entrega','f-descripcion','f-notas','f-precio',
-     'f-tipo-producto','f-cantidad','f-ancho-cm','f-alto-cm','f-plotter-usado',
+     'f-tipo-producto','f-plotter-usado',
      'f-minutos-diseno','f-minutos-corte','f-costo-materiales','f-largo-lamina','f-costo-extra','f-nota-cierre','f-sena']
         .forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('f-ganancia-resumen').textContent = '';
-    document.getElementById('f-area-preview').textContent = '';
+    medSet([]);
     document.getElementById('f-estado').value = 'recibido';
     llenarSelectMaterial('');
     document.getElementById('ac-dropdown').classList.remove('open');
@@ -4026,18 +4044,54 @@ function llenarSelectMaterial(sel) {
             : tipos.map(opt))].join('');
 }
 
+// ─── MEDIDAS DEL PEDIDO (un renglón por tamaño) ───
+let medItems = [];
+
+function medSet(items) {
+    medItems = (items || []).map(m => ({ c: m.c ?? '', d: m.d || '', w: m.w ?? '', h: m.h ?? '' }));
+    if (!medItems.length) medItems = [{ c: '', d: '', w: '', h: '' }];
+    medRender();
+}
+function medRender() {
+    const una = medItems.length === 1;
+    document.getElementById('med-items').innerHTML = medItems.map((m, i) => `
+        <div class="med-row">
+            <input type="number" min="0" step="1" placeholder="0" aria-label="Cantidad" value="${esc(String(m.c))}" oninput="medCampo(${i},'c',this.value)">
+            <input type="text" placeholder="Ej: logo redondo" aria-label="Qué es" value="${esc(m.d)}" oninput="medCampo(${i},'d',this.value)">
+            <input type="number" min="0" step="0.1" placeholder="0" aria-label="Ancho en cm" value="${esc(String(m.w))}" oninput="medCampo(${i},'w',this.value)">
+            <input type="number" min="0" step="0.1" placeholder="0" aria-label="Alto en cm" value="${esc(String(m.h))}" oninput="medCampo(${i},'h',this.value)">
+            ${una ? '<span></span>' : `<button type="button" class="delete-row-btn" onclick="medQuitar(${i})" title="Quitar" aria-label="Quitar medida"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="1" y1="1" x2="13" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></button>`}
+        </div>`).join('');
+    calcularArea();
+}
+function medCampo(i, campo, valor) {
+    medItems[i][campo] = valor;
+    calcularArea();
+    if (campo === 'c') autoFillMinutos(true);
+}
+function medAgregar() {
+    medItems.push({ c: '', d: '', w: '', h: '' });
+    medRender();
+    document.querySelector('#med-items .med-row:last-child input')?.focus();
+}
+function medQuitar(i) {
+    medItems.splice(i, 1);
+    medRender();
+    autoFillMinutos(true);
+}
+// Renglones con algo cargado, ya en números
+function medLimpias() {
+    return medItems.map(m => ({ d: String(m.d).trim(), c: parseInt(m.c) || null, w: parseFloat(m.w) || null, h: parseFloat(m.h) || null }))
+        .filter(m => m.d || m.c || m.w || m.h);
+}
+function medUnidades() { return medLimpias().reduce((s, m) => s + (m.c || 0), 0); }
+
 function calcularArea() {
-    const ancho    = parseFloat(document.getElementById('f-ancho-cm').value) || 0;
-    const alto     = parseFloat(document.getElementById('f-alto-cm').value) || 0;
-    const cantidad = parseInt(document.getElementById('f-cantidad').value)   || 1;
-    const el       = document.getElementById('f-area-preview');
-    if (ancho > 0 && alto > 0) {
-        const cm2 = ancho * alto * cantidad;
-        const m2  = (cm2 / 10000).toFixed(4).replace(/\.?0+$/, '');
-        el.textContent = `= ${cm2.toLocaleString('es-AR')} cm² (${m2} m²)`;
-    } else {
-        el.textContent = '';
-    }
+    const u = medUnidades(), m2 = areaMedidas(medLimpias());
+    document.getElementById('f-area-preview').textContent = [
+        u ? `${u.toLocaleString('es-AR')} unidad${u !== 1 ? 'es' : ''}` : '',
+        m2 ? `${m2.toLocaleString('es-AR', { maximumFractionDigits: m2 < 0.1 ? 4 : 2 })} m²` : ''
+    ].filter(Boolean).join(' · ');
 }
 
 function editPedido(id) {
@@ -4060,10 +4114,7 @@ function editPedido(id) {
     seleccionarCobrador(p.cobrado_por || 'Eli');
     document.getElementById('f-notas').value            = p.notas || '';
     document.getElementById('f-tipo-producto').value    = p.tipo_producto || '';
-    document.getElementById('f-cantidad').value         = p.cantidad != null ? p.cantidad : '';
-    document.getElementById('f-ancho-cm').value         = p.ancho_cm != null ? p.ancho_cm : '';
-    document.getElementById('f-alto-cm').value          = p.alto_cm != null ? p.alto_cm : '';
-    calcularArea();
+    medSet(medidasDe(p));
     seleccionarCargadoPor(p.cargado_por || 'Eli');
     seleccionarOrigen(p.origen || '');
     document.getElementById('f-plotter-usado').value        = p.plotter_usado || '';
@@ -4114,6 +4165,7 @@ async function savePedido() {
         if (nuevoCliente) clienteId = nuevoCliente.id;
     }
 
+    const meds = medLimpias();
     const payload = {
         cliente_nombre:       nombre,
         cliente_whatsapp:     whatsapp,
@@ -4129,9 +4181,11 @@ async function savePedido() {
         cargado_por:          document.getElementById('f-cargado-por').value,
         origen:               document.getElementById('f-origen').value || null,
         tipo_producto:        document.getElementById('f-tipo-producto').value.trim() || null,
-        cantidad:             parseInt(document.getElementById('f-cantidad').value) || null,
-        ancho_cm:             parseFloat(document.getElementById('f-ancho-cm').value) || null,
-        alto_cm:              parseFloat(document.getElementById('f-alto-cm').value) || null,
+        // Con una sola medida se guarda como siempre; con varias, cantidad = total y el detalle va en medidas
+        cantidad:             medUnidades() || null,
+        ancho_cm:             meds.length === 1 ? meds[0].w : null,
+        alto_cm:              meds.length === 1 ? meds[0].h : null,
+        medidas:              meds.length > 1 || meds[0]?.d ? meds : null,
         plotter_usado:        document.getElementById('f-plotter-usado').value.trim() || null,
         minutos_diseno:       parseInt(document.getElementById('f-minutos-diseno').value) || null,
         minutos_corte:        parseInt(document.getElementById('f-minutos-corte').value) || null,
@@ -6623,7 +6677,7 @@ function tiempoEditVal(td, tipo, campo) {
 
 function autoFillMinutos(force = false) {
     const tipo = document.getElementById('f-tipo-producto')?.value.trim();
-    const cant = parseInt(document.getElementById('f-cantidad')?.value) || 0;
+    const cant = medUnidades();
     if (!tipo || !cant) return;
     const tiempos = tarifaConfig.tiempos_mo || {};
     const key = Object.keys(tiempos).find(k => k.toLowerCase() === tipo.toLowerCase());
@@ -6747,13 +6801,12 @@ function renderTarifa() {
         const precio    = p.precio_cliente || 0;
 
         // --- celda de materiales ---
-        const hasDim  = p.ancho_cm && p.alto_cm && p.cantidad;
+        const area_m2 = materialM2(p), hasDim = area_m2 > 0;
         const tipoSel = matPedidos[p.id] || '';
         let costoMat  = 0;
         let matCell   = '';
 
         if (hasDim) {
-            const area_m2 = (p.ancho_cm * p.alto_cm * p.cantidad) / 10000;
             const autoVal = tipoSel && mats[tipoSel] ? area_m2 * mats[tipoSel] : null;
             costoMat = autoVal !== null ? autoVal : (p.costo_materiales || 0);
 
@@ -7865,7 +7918,8 @@ const COLA_PLOTTERS = {
 // Largo que ocupa el pedido en el rollo: el cargado, o estimado con medidas × cantidad / ancho del rollo
 function colaLargo(p) {
     if (p.largo_lamina_cm) return { cm: Number(p.largo_lamina_cm), aprox: false };
-    if (p.ancho_cm && p.alto_cm) return { cm: Math.ceil(p.ancho_cm * p.alto_cm * (p.cantidad || 1) / COLA_ANCHO_ROLLO), aprox: true };
+    const m2 = areaPedido(p);
+    if (m2) return { cm: Math.ceil(Math.round(m2 * 1e6) / 100 / COLA_ANCHO_ROLLO), aprox: true };
     return { cm: 0, aprox: true };
 }
 
