@@ -11,7 +11,7 @@
     <script src="https://unpkg.com/lucide@latest/dist/umd/lucide.min.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
     <style>
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -1053,6 +1053,106 @@
         html[data-theme="dark"] .st-price-off      { background: rgba(34,197,94,.2); color: #86efac; }
         html[data-theme="dark"] .badge-sofi        { background: rgba(236,72,153,.2); color: #f9a8d4; }
         html[data-theme="dark"] .tarea-vence.vencida { background: rgba(239,68,68,.2); color: #fca5a5; }
+    </style>
+    <!-- MARCA (22/12/2026): estilo "esencia Amanda" de la web, encima de todo lo anterior.
+         Para volver al estilo viejo alcanza con borrar este bloque y el link de Space Mono. -->
+    <style id="marca-amanda">
+        :root {
+            --white: #fffaf0;
+            --font-mono: "Space Mono", ui-monospace, Consolas, monospace;
+            --sombra-panel: 4px 4px 0 var(--line);
+        }
+
+        /* Títulos: cartel amarillo con letra negra plana, como la palabra resaltada de la web */
+        .view-header h2, .cotiz-pack-col-title {
+            display: inline-block;
+            color: var(--on-yellow);
+            background: var(--yellow);
+            border: 2px solid var(--line);
+            border-radius: 10px;
+            box-shadow: 3px 3px 0 var(--line);
+            padding: 5px 16px 7px;
+            font-size: 28px;
+            font-weight: 400;
+            letter-spacing: 0;
+            -webkit-text-stroke: 0;
+            text-shadow: none;
+        }
+        .login-card h1 { color: var(--black); font-weight: 400; letter-spacing: 0; -webkit-text-stroke: 0; text-shadow: none; }
+
+        /* Etiquetas chicas: "// trabajo nº" en Space Mono */
+        .card-label, .pipeline-title, .brand-text span, #dashboard-date {
+            font-family: var(--font-mono);
+            text-transform: none;
+            letter-spacing: 0;
+        }
+        .card-label, .pipeline-title { font-weight: 700; color: var(--gray-600); }
+        .card-label::before, .pipeline-title::before { content: "// "; white-space: pre; color: var(--gray-500); }
+        #view-cotizador .card-label::before { content: none; }
+
+        /* Tarjetas y paneles sello */
+        .card, .pipeline, .table-wrap, .form-card, .cotiz-section, .idea-card, .tarea-card { border-radius: 10px; box-shadow: var(--sombra-panel); }
+        .table-wrap-header h3, .cotiz-section-title { font-size: 20px; }
+
+        /* Menú y botones: cápsulas, como los botones de la web */
+        .nav-btn { border-radius: 999px; }
+        /* Subítem elegido: sin fondo, para que no queden dos cápsulas amarillas pegadas */
+        .nav-child.active { background: none; border-color: transparent; box-shadow: none; color: var(--black); font-weight: 700; text-decoration: underline; text-decoration-color: var(--yellow-dark); text-decoration-thickness: 3px; text-underline-offset: 4px; }
+        .btn { border-radius: 999px; }
+        .filter-btn.active { border-color: var(--line); font-weight: 600; }
+
+        /* ── Oscuro: carbón cálido y texto crema, sin lila, sin brillos y sin puntitos ── */
+        html[data-theme="dark"] {
+            --black: #ebe3d0;
+            --line: #0b0b0d;
+            --yellow: #f2dc74;
+            --yellow-dark: #dcc65c;
+            --white: #29282c;
+            --gray-50: #222125;
+            --gray-100: #302f33;
+            --gray-200: #39373b;
+            --gray-300: #4d4a4d;
+            --gray-400: #7d786f;
+            --gray-500: #aaa396;
+            --gray-600: #c4bdad;
+            --gray-700: #dad2bf;
+            --cream: #19191c;
+            --cream-200: #302e31;
+            --cream-300: #3d3a3c;
+            --lila: var(--yellow);
+            --red: #e8736c;
+            --orange: #e39a5f;
+            --green: #6fbf87;
+            --sombra-panel: 3px 3px 0 var(--line);
+        }
+        html[data-theme="dark"] body { background-color: #1c1c20; background-image: none; }
+        html[data-theme="dark"] .view-header h2,
+        html[data-theme="dark"] .login-card h1,
+        html[data-theme="dark"] .cotiz-pack-col-title { text-shadow: none; }
+        html[data-theme="dark"] .sidebar { box-shadow: none; }
+        html[data-theme="dark"] .brand-logo { filter: none; }
+        html[data-theme="dark"] .modal { box-shadow: 4px 4px 0 var(--line); }
+        html[data-theme="dark"] input:focus,
+        html[data-theme="dark"] select:focus,
+        html[data-theme="dark"] textarea:focus { box-shadow: 0 0 0 3px rgba(242, 220, 116, .22); }
+
+        /* Verde, naranja y rojo más apagados, para que no encandilen */
+        html[data-theme="dark"] .card-value.green,
+        html[data-theme="dark"] .text-green,
+        html[data-theme="dark"] .cobro-cobrado,
+        html[data-theme="dark"] .cf-barra-total,
+        html[data-theme="dark"] .st-cart-item-price,
+        html[data-theme="dark"] [style*="color:#16a34a"] { color: #7fca95 !important; }
+        html[data-theme="dark"] .card-value.orange,
+        html[data-theme="dark"] [style*="color:#f97316"],
+        html[data-theme="dark"] [style*="color:#ea580c"] { color: #e8a26b !important; }
+        html[data-theme="dark"] .campanita,
+        html[data-theme="dark"] [style*="color:#ef4444"],
+        html[data-theme="dark"] [style*="color:#dc2626"] { color: #e8736c !important; }
+
+        @media (max-width: 768px) {
+            .view-header h2, .cotiz-pack-col-title { font-size: 21px; padding: 4px 12px 5px; }
+        }
     </style>
     <script>
         // Modos: light (claro) y dark (oscuro, por defecto). Los modos suaves se sacaron el 10/12/2026:
