@@ -66,7 +66,8 @@ Datos del cliente / pedido:
 - `cargado_por` — Eli o Sofi (quién lo cargó)
 - `origen`, `tipo_producto`
 - `medidas` (jsonb) — desglose por tamaño: `[{d: qué es, c: cantidad, w: ancho cm, h: alto cm}]`. Solo con varias medidas (o una con nombre); ahí `cantidad` = total y `ancho_cm`/`alto_cm` quedan null. Leer siempre con `medidasDe(p)` / `areaPedido(p)`.
-- `largo_lamina_cm` — largo en el rollo de 1 m. Si está, el costo del material sale de ahí (`materialM2(p)`); si no, de las medidas.
+- `trabajos` (jsonb) — cuando el pedido tiene más de un trabajo (ej. papel en casa + vinilo en Pampa) o se imprime en casa por hoja: `[{plotter, tipo, material, largo, hojas, listo, enviado, medidas}]`. Null = un solo trabajo en las columnas de siempre. Con varios, `plotter_usado` = todos unidos con " + ", `cantidad` = total y `material_tipo`/`largo_lamina_cm`/`medidas` quedan null. Leer SIEMPRE con `trabajosDe(p)`. La Cola muestra cada trabajo en su plotter; `enviado` lo saca de la cola y `listo` es que está terminado.
+- `largo_lamina_cm` — largo en el rollo de 1 m. Si está, el costo del material sale de ahí (`materialM2(trabajo)`); si no, de las medidas. El DTF de Once Again es por metro lineal de un rollo de 58 cm (`anchoRollo`).
 - `presupuesto` (jsonb) — ítems del "Presupuesto para el cliente": `[{c: cantidad, d: qué es, p: precio, r: regalo}]`. Arma el mensaje de WhatsApp (presupuesto / entrega) en el formulario del pedido; el Cotizador lo llena con "Pasar al pedido". Solo se manda si hay ítems (no falla si la columna no existe).
 
 Datos para costo y producción:
@@ -103,8 +104,10 @@ Datos para costo y producción:
 El costo de un pedido **NO es un solo campo**. Se compone de:
 
 - **Materiales** (`costo_materiales`): se puede cargar a mano, o el sistema lo calcula
-  solo como `m² de material × precio por m²` del tipo de material (`materialM2(p)`: largo en el rollo si está,
+  solo como `m² de material × precio por m²` del tipo de material (`materialM2(trabajo)`: largo en el rollo si está,
   si no la suma de las medidas) y la tabla `tarifa_config.materiales`.
+  Los materiales que empiezan con `Casa · ` son impresos en casa: su precio es **por hoja A4** (papel + tinta) y se
+  multiplica por `hojas`. Con varios trabajos se suman (`costoTrabajo`, `costoPedido`).
 - **Mano de obra** (`costo_mo`): se autocalcula como
   `((minutos_diseno + minutos_corte) / 60) × valor_hora`, con el `valor_hora` de
   `tarifa_config`.

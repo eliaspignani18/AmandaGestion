@@ -472,7 +472,21 @@
         .med-row input { width: 100%; min-width: 0; box-sizing: border-box; padding-left: 10px; padding-right: 6px; }
         .med-head { font-size: 11px; font-weight: 600; color: var(--gray-500); }
         .med-pie { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
-        #f-area-preview { font-size: 13px; font-weight: 600; }
+        .med-total { font-size: 13px; font-weight: 600; }
+        #trab-items, .trab-mas { grid-column: 1 / -1; min-width: 0; }
+        #trab-items { display: flex; flex-direction: column; gap: 14px; }
+        .trab { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+        .trab > * { min-width: 0; }
+        .trab .full { grid-column: 1 / -1; }
+        .trab-varios { border: 1.5px solid var(--gray-300); border-radius: 12px; padding: 14px; }
+        .trab-varios.listo { opacity: .6; }
+        .trab-head { display: flex; align-items: center; gap: 14px; font-size: 13px; }
+        .trab-head b { flex: 1; }
+        .trab-head label { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; margin: 0; }
+        .trab-head input[type=checkbox] { width: 17px; height: 17px; margin: 0; }
+        .trab-ayuda { font-size: 12px; color: var(--gray-500); margin-top: 2px; }
+        .trab-lista { font-size: 12px; line-height: 1.5; cursor: pointer; white-space: nowrap; }
+        @media (max-width: 560px) { .trab { grid-template-columns: 1fr; } .trab-head { flex-wrap: wrap; } }
         @media (max-width: 560px) { .med-row { grid-template-columns: 58px minmax(0,1fr) 54px 54px 22px; gap: 5px; } .med-row input { padding-left: 8px; padding-right: 4px; } }
         .med-row input[type=number] { -moz-appearance: textfield; appearance: textfield; }
         .med-row input[type=number]::-webkit-inner-spin-button, .med-row input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
@@ -1735,33 +1749,10 @@
                     <div class="form-group full">
                         <div class="pedido-col-title">Registro de producción</div>
                     </div>
-                    <div class="form-group">
-                        <label>Plotter utilizado</label>
-                        <input type="text" id="f-plotter-usado" list="plotter-options" placeholder="Ej: Pampa Impresiones">
-                    </div>
-                    <div class="form-group">
-                        <label>Tipo de producto</label>
-                        <input type="text" id="f-tipo-producto" placeholder="Ej: stickers, planchitas, lona..." onchange="autoFillMinutos(true)">
-                    </div>
-                    <div class="form-group full">
-                        <label>Medidas</label>
-                        <div class="med-row med-head"><span>Cant.</span><span>Qué es (opcional)</span><span>Ancho cm</span><span>Alto cm</span><span></span></div>
-                        <div id="med-items"></div>
-                        <div class="med-pie">
-                            <button type="button" class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="medAgregar()">＋ Agregar medida</button>
-                            <span id="f-area-preview"></span>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label>Material</label>
-                        <select id="f-material"></select>
-                        <span style="font-size:12px;color:var(--gray-500);margin-top:2px">Los materiales y su precio por m² se cargan en Tarifa.</span>
-                    </div>
-                    <div class="form-group">
-                        <label>Largo en el rollo (cm)</label>
-                        <input type="number" id="f-largo-lamina" placeholder="Ej: 17" step="0.1" min="0">
-                        <span style="font-size:12px;color:var(--gray-500);margin-top:2px">Lo que ocupa la lámina en el rollo de 1 m. Si lo cargás, el costo del material sale de acá (cuenta espacios y repuestos).</span>
-                    </div>
+                    <!-- Trabajos: uno por plotter / material (los dibuja trabRender) -->
+                    <div id="trab-items"></div>
+                    <div class="trab-mas"><button type="button" class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="trabAgregar()">＋ Agregar otro trabajo</button>
+                        <span style="font-size:12px;color:var(--gray-500);margin-left:8px">Si una parte va a otro plotter o la hacés en casa.</span></div>
                     <div class="form-group">
                         <label>Cargado por</label>
                         <input type="hidden" id="f-cargado-por" value="Eli">
@@ -3441,30 +3432,58 @@ function clienteKey(p) {
     return n ? 'n:' + n : null;
 }
 
-// Medidas de un pedido: el desglose (columna medidas, jsonb: [{ d: qué es, c: cantidad, w: ancho, h: alto }])
-// o, si no tiene, la medida única de cantidad / ancho_cm / alto_cm.
-function medidasDe(p) {
-    if (Array.isArray(p.medidas) && p.medidas.length) return p.medidas;
-    return p.cantidad || p.ancho_cm || p.alto_cm ? [{ d: '', c: p.cantidad, w: p.ancho_cm, h: p.alto_cm }] : [];
+// ─── TRABAJOS DE UN PEDIDO ───
+// Un pedido puede tener varios trabajos (columna trabajos, jsonb), uno por plotter / material:
+// [{ plotter, tipo, material, largo: cm en el rollo, hojas: A4, listo, enviado, medidas: [{ d: qué es, c: cantidad, w: ancho, h: alto }] }]
+// Si no tiene, es un solo trabajo guardado en las columnas de siempre. Leer SIEMPRE con trabajosDe(p).
+function trabajosDe(p) {
+    if (Array.isArray(p.trabajos) && p.trabajos.length) return p.trabajos;
+    const medidas = Array.isArray(p.medidas) && p.medidas.length ? p.medidas
+        : p.cantidad || p.ancho_cm || p.alto_cm ? [{ d: '', c: p.cantidad, w: p.ancho_cm, h: p.alto_cm }] : [];
+    return [{ plotter: p.plotter_usado, tipo: p.tipo_producto, material: p.material_tipo, largo: p.largo_lamina_cm, hojas: null, listo: false, enviado: false, medidas }];
 }
+function medidasDe(p) { return trabajosDe(p).flatMap(tr => tr.medidas || []); }
 // m² netos: suma de todas las medidas (sin espacios entre piezas)
 function areaMedidas(ms) { return ms.reduce((s, m) => s + (m.w && m.h ? m.w * m.h * (m.c || 1) / 10000 : 0), 0); }
 function areaPedido(p) { return areaMedidas(medidasDe(p)); }
-// m² de material que se pagan: el largo en el rollo de 1 m si está cargado; si no, los netos (con cantidad)
-function materialM2(p) {
-    if (p.largo_lamina_cm > 0) return p.largo_lamina_cm / 100;
-    return p.cantidad ? areaPedido(p) : 0;
+
+// Materiales impresos en casa: se llaman "Casa · …" y su precio es por hoja A4 (papel + tinta)
+const CASA = 'Casa · ';
+function esCasa(material) { return (material || '').startsWith(CASA); }
+function matNombre(material) { return esCasa(material) ? material.slice(CASA.length) : material; }
+
+// Ancho del rollo en cm: el DTF por metro lineal viene de 58; el resto, de 1 m
+function anchoRollo(material) { return LISTA_DTF.some(f => f[1] === material) ? 58 : COLA_ANCHO_ROLLO; }
+// Metros de rollo que se pagan (en el de 1 m es lo mismo que m²): el largo si está cargado; si no, sale de las medidas (con cantidad)
+function materialM2(tr) {
+    if (tr.largo > 0) return tr.largo / 100;
+    const ms = tr.medidas || [];
+    return ms.some(m => m.c) ? areaMedidas(ms) * 100 / anchoRollo(tr.material) : 0;
+}
+// Costo de material de un trabajo, o null si falta algo para calcularlo
+function costoTrabajo(tr) {
+    const precio = Number(getTarifaMateriales()[tr.material]) || 0;
+    const usa = esCasa(tr.material) ? Number(tr.hojas) || 0 : materialM2(tr);
+    return precio && usa ? precio * usa : null;
 }
 
-// Costo de un pedido con el mismo criterio que Tarifa: materiales auto (m² de material × precio del material) o manual, más mano de obra.
+// Costo de un pedido con el mismo criterio que Tarifa: materiales auto (suma de sus trabajos) o manual, más mano de obra.
+// Si a algún trabajo le falta el material y hay un costo cargado a mano, vale el de a mano.
 function costoPedido(p) {
-    const mats = getTarifaMateriales();
-    let mat = p.costo_materiales || 0;
-    const m2 = materialM2(p);
-    if (m2 && p.material_tipo && mats[p.material_tipo]) mat = m2 * mats[p.material_tipo];
+    const cs = trabajosDe(p).map(costoTrabajo), manual = p.costo_materiales || 0;
+    const mat = manual && cs.some(c => c === null) ? manual : cs.reduce((s, c) => s + (c || 0), 0);
     const mo = p.costo_mo || 0;
     const extra = p.costo_extra || 0;   // gasto de más al hacerlo (desperdicio, reimpresión), del cierre del pedido
     return { mat, mo, extra, tiene: mat > 0 };
+}
+// Cambia (o saca, con null) un material en todos los pedidos que lo usan
+function cambiarMaterialEnPedidos(viejo, nuevo) {
+    allPedidos.forEach(p => {
+        const upd = {};
+        if (p.material_tipo === viejo) upd.material_tipo = nuevo;
+        if (p.trabajos?.some(tr => tr.material === viejo)) upd.trabajos = p.trabajos.map(tr => tr.material === viejo ? { ...tr, material: nuevo } : tr);
+        if (Object.keys(upd).length) { Object.assign(p, upd); sb.from('pedidos').update(upd).eq('id', p.id).then(() => {}); }
+    });
 }
 
 // Fecha del primer pedido de cada cliente (para saber si un pedido es de alguien que vuelve)
@@ -3860,7 +3879,9 @@ function buildTable(pedidos, hidePrices = false) {
                                    <button class="cobro-btn" onclick="marcarCobrado('${p.id}','Sofi')" style="margin-left:4px">Sofi</button>`
                             }
                         </td>
-                        <td><input type="text" class="plotter-input" list="plotter-options" value="${esc(p.plotter_usado || '')}" placeholder="—" onchange="cambiarPlotter('${p.id}', this.value)" onclick="event.stopPropagation()"></td>
+                        <td>${trabajosDe(p).length > 1
+                            ? `<div class="trab-lista" onclick="editPedido('${p.id}')" title="Abrir el pedido">${trabajosDe(p).map(tr => `<div${tr.listo ? ' class="text-gray"' : ''}>${tr.listo ? '✓' : '○'} ${esc(tr.plotter || matNombre(tr.material) || 'Sin plotter')}${tr.enviado && !tr.listo ? ' <span class="text-gray">· mandado</span>' : ''}</div>`).join('')}</div>`
+                            : `<input type="text" class="plotter-input" list="plotter-options" value="${esc(p.plotter_usado || '')}" placeholder="—" onchange="cambiarPlotter('${p.id}', this.value)" onclick="event.stopPropagation()">`}</td>
                         <td class="col-ingresado">${(p.fecha_pedido || p.created_at) ? fechaIngresado(p.fecha_pedido || p.created_at) : '<span class="text-gray">—</span>'}</td>
                         <td>${badgeEntrega(p)}</td>
                         <td><button class="delete-row-btn" onclick="deleteRowPedido('${p.id}')" title="Eliminar"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="1" y1="1" x2="13" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></button></td>
@@ -4009,13 +4030,11 @@ function resetForm() {
     document.getElementById('btn-delete').style.display = 'none';
     document.getElementById('form-error').style.display = 'none';
     ['f-nombre','f-whatsapp','f-fecha-pedido','f-fecha-entrega','f-descripcion','f-notas','f-precio',
-     'f-tipo-producto','f-plotter-usado',
-     'f-minutos-diseno','f-minutos-corte','f-costo-materiales','f-largo-lamina','f-costo-extra','f-nota-cierre','f-sena']
+     'f-minutos-diseno','f-minutos-corte','f-costo-materiales','f-costo-extra','f-nota-cierre','f-sena']
         .forEach(id => { document.getElementById(id).value = ''; });
     document.getElementById('f-ganancia-resumen').textContent = '';
-    medSet([]);
+    trabSet([]);
     document.getElementById('f-estado').value = 'recibido';
-    llenarSelectMaterial('');
     document.getElementById('ac-dropdown').classList.remove('open');
     seleccionarCargadoPor('Eli');
     seleccionarCobrado('false');
@@ -4027,71 +4046,152 @@ function resetForm() {
 
 const MATERIALES_RECIENTES = 5; // cuántos "últimos usados" se muestran arriba en el selector de material
 
-function llenarSelectMaterial(sel) {
+function opcionesMaterial(sel) {
     const tipos = Object.keys(tarifaConfig.materiales || {});
     if (sel && !tipos.includes(sel)) tipos.push(sel);
     // Los últimos materiales usados (de los pedidos más nuevos) van arriba de todo
     const recientes = [];
     for (const p of allPedidos) {
-        if (p.material_tipo && tipos.includes(p.material_tipo) && !recientes.includes(p.material_tipo)) recientes.push(p.material_tipo);
+        for (const { material: m } of trabajosDe(p)) if (m && tipos.includes(m) && !recientes.includes(m) && recientes.length < MATERIALES_RECIENTES) recientes.push(m);
         if (recientes.length >= MATERIALES_RECIENTES) break;
     }
-    const opt = t => `<option value="${esc(t)}"${t === sel ? ' selected' : ''}>${esc(t)}</option>`;
-    const resto = tipos.filter(t => !recientes.includes(t));
-    document.getElementById('f-material').innerHTML = ['<option value="">— sin material</option>',
-        ...(recientes.length
-            ? [`<optgroup label="Últimos usados">${recientes.map(opt).join('')}</optgroup>`, `<optgroup label="Todos">${resto.map(opt).join('')}</optgroup>`]
-            : tipos.map(opt))].join('');
+    let puesto = false;     // marcado una sola vez, aunque esté en dos grupos
+    const opt = m => { const s = m === sel && !puesto; if (s) puesto = true; return `<option value="${esc(m)}"${s ? ' selected' : ''}>${esc(matNombre(m))}</option>`; };
+    const grupo = (label, ms) => ms.length ? `<optgroup label="${label}">${ms.map(opt).join('')}</optgroup>` : '';
+    return '<option value="">— sin material</option>' + grupo('Últimos usados', recientes)
+        + grupo('Impreso en casa (por hoja)', tipos.filter(esCasa))
+        + grupo('Plotter', tipos.filter(m => !esCasa(m) && !recientes.includes(m)));
 }
 
-// ─── MEDIDAS DEL PEDIDO (un renglón por tamaño) ───
-let medItems = [];
+// ─── TRABAJOS Y MEDIDAS EN EL FORMULARIO ───
+let trabItems = [];
+const MED_VACIA = { c: '', d: '', w: '', h: '' };
+const ICONO_X = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="1" y1="1" x2="13" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg>';
 
-function medSet(items) {
-    medItems = (items || []).map(m => ({ c: m.c ?? '', d: m.d || '', w: m.w ?? '', h: m.h ?? '' }));
-    if (!medItems.length) medItems = [{ c: '', d: '', w: '', h: '' }];
-    medRender();
+function trabSet(items) {
+    trabItems = (items?.length ? items : [{}]).map(tr => ({
+        plotter: tr.plotter || '', tipo: tr.tipo || '', material: tr.material || '', largo: tr.largo ?? '', hojas: tr.hojas ?? '', listo: !!tr.listo, enviado: !!tr.enviado,
+        med: tr.medidas?.length ? tr.medidas.map(m => ({ c: m.c ?? '', d: m.d || '', w: m.w ?? '', h: m.h ?? '' })) : [{ ...MED_VACIA }]
+    }));
+    trabRender();
 }
-function medRender() {
-    const una = medItems.length === 1;
-    document.getElementById('med-items').innerHTML = medItems.map((m, i) => `
-        <div class="med-row">
-            <input type="number" min="0" step="1" placeholder="0" aria-label="Cantidad" value="${esc(String(m.c))}" oninput="medCampo(${i},'c',this.value)">
-            <input type="text" placeholder="Ej: logo redondo" aria-label="Qué es" value="${esc(m.d)}" oninput="medCampo(${i},'d',this.value)">
-            <input type="number" min="0" step="0.1" placeholder="0" aria-label="Ancho en cm" value="${esc(String(m.w))}" oninput="medCampo(${i},'w',this.value)">
-            <input type="number" min="0" step="0.1" placeholder="0" aria-label="Alto en cm" value="${esc(String(m.h))}" oninput="medCampo(${i},'h',this.value)">
-            ${una ? '<span></span>' : `<button type="button" class="delete-row-btn" onclick="medQuitar(${i})" title="Quitar" aria-label="Quitar medida"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="1" y1="1" x2="13" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></button>`}
+function trabRender() {
+    const varios = trabItems.length > 1;
+    document.getElementById('trab-items').innerHTML = trabItems.map((tr, t) => `
+        <div class="trab${varios ? ' trab-varios' : ''}${varios && tr.listo ? ' listo' : ''}">
+            ${varios ? `<div class="trab-head full"><b>Trabajo ${t + 1}</b>
+                ${esCasa(tr.material) ? '' : `<label title="Ya se mandó al plotter: sale de la cola"><input type="checkbox" ${tr.enviado ? 'checked' : ''} onchange="trabCampo(${t},'enviado',this.checked)"> Mandado</label>`}
+                <label title="Este trabajo ya está terminado"><input type="checkbox" ${tr.listo ? 'checked' : ''} onchange="trabCampo(${t},'listo',this.checked); trabRender()"> Listo</label>
+                <button type="button" class="delete-row-btn" onclick="trabQuitar(${t})" title="Quitar trabajo" aria-label="Quitar trabajo">${ICONO_X}</button></div>` : ''}
+            <div class="form-group">
+                <label>Plotter utilizado</label>
+                <input type="text" list="plotter-options" placeholder="Ej: Pampa Impresiones" value="${esc(tr.plotter)}" oninput="trabCampo(${t},'plotter',this.value)">
+            </div>
+            <div class="form-group">
+                <label>Tipo de producto</label>
+                <input type="text" placeholder="Ej: stickers, planchitas, lona..." value="${esc(tr.tipo)}" oninput="trabCampo(${t},'tipo',this.value)" onchange="autoFillMinutos(true)">
+            </div>
+            <div class="form-group full">
+                <label>Medidas</label>
+                <div class="med-row med-head"><span>Cant.</span><span>Qué es (opcional)</span><span>Ancho cm</span><span>Alto cm</span><span></span></div>
+                <div>${tr.med.map((m, i) => `
+                    <div class="med-row">
+                        <input type="number" min="0" step="1" placeholder="0" aria-label="Cantidad" value="${esc(String(m.c))}" oninput="medCampo(${t},${i},'c',this.value)">
+                        <input type="text" placeholder="Ej: logo redondo" aria-label="Qué es" value="${esc(m.d)}" oninput="medCampo(${t},${i},'d',this.value)">
+                        <input type="number" min="0" step="0.1" placeholder="0" aria-label="Ancho en cm" value="${esc(String(m.w))}" oninput="medCampo(${t},${i},'w',this.value)">
+                        <input type="number" min="0" step="0.1" placeholder="0" aria-label="Alto en cm" value="${esc(String(m.h))}" oninput="medCampo(${t},${i},'h',this.value)">
+                        ${tr.med.length === 1 ? '<span></span>' : `<button type="button" class="delete-row-btn" onclick="medQuitar(${t},${i})" title="Quitar" aria-label="Quitar medida">${ICONO_X}</button>`}
+                    </div>`).join('')}</div>
+                <div class="med-pie">
+                    <button type="button" class="btn btn-ghost" style="font-size:12px;padding:5px 12px" onclick="medAgregar(${t})">＋ Agregar medida</button>
+                    <span class="med-total" id="med-total-${t}"></span>
+                </div>
+            </div>
+            <div class="form-group">
+                <label>Material</label>
+                <select onchange="trabMaterial(${t},this.value)">${opcionesMaterial(tr.material)}</select>
+                <span class="trab-ayuda" id="trab-costo-${t}"></span>
+            </div>
+            ${esCasa(tr.material) ? `<div class="form-group">
+                <label>Hojas A4 usadas</label>
+                <input type="number" placeholder="Ej: 3" step="1" min="0" value="${esc(String(tr.hojas))}" oninput="trabCampo(${t},'hojas',this.value)">
+                <span class="trab-ayuda">El costo sale de acá: papel + tinta por hoja.</span>
+            </div>` : `<div class="form-group">
+                <label>Largo en el rollo (cm)</label>
+                <input type="number" placeholder="Ej: 17" step="0.1" min="0" value="${esc(String(tr.largo))}" oninput="trabCampo(${t},'largo',this.value)">
+                <span class="trab-ayuda">Lo que ocupa en el rollo. Si lo cargás, el costo del material sale de acá (cuenta espacios y repuestos).</span>
+            </div>`}
         </div>`).join('');
-    calcularArea();
+    trabItems.forEach((_, t) => trabTotales(t));
 }
-function medCampo(i, campo, valor) {
-    medItems[i][campo] = valor;
-    calcularArea();
-    if (campo === 'c') autoFillMinutos(true);
-}
-function medAgregar() {
-    medItems.push({ c: '', d: '', w: '', h: '' });
-    medRender();
-    document.querySelector('#med-items .med-row:last-child input')?.focus();
-}
-function medQuitar(i) {
-    medItems.splice(i, 1);
-    medRender();
-    autoFillMinutos(true);
-}
-// Renglones con algo cargado, ya en números
-function medLimpias() {
-    return medItems.map(m => ({ d: String(m.d).trim(), c: parseInt(m.c) || null, w: parseFloat(m.w) || null, h: parseFloat(m.h) || null }))
-        .filter(m => m.d || m.c || m.w || m.h);
-}
-function medUnidades() { return medLimpias().reduce((s, m) => s + (m.c || 0), 0); }
-
-function calcularArea() {
-    const u = medUnidades(), m2 = areaMedidas(medLimpias());
-    document.getElementById('f-area-preview').textContent = [
+function trabTotales(t) {
+    const tr = trabLimpio(trabItems[t]), u = tr.medidas.reduce((s, m) => s + (m.c || 0), 0), m2 = areaMedidas(tr.medidas), costo = costoTrabajo(tr);
+    document.getElementById('med-total-' + t).textContent = [
         u ? `${u.toLocaleString('es-AR')} unidad${u !== 1 ? 'es' : ''}` : '',
         m2 ? `${m2.toLocaleString('es-AR', { maximumFractionDigits: m2 < 0.1 ? 4 : 2 })} m²` : ''
     ].filter(Boolean).join(' · ');
+    document.getElementById('trab-costo-' + t).textContent = costo ? `Costo del material: ${hideMontos ? '$***' : formatPeso(Math.round(costo))}` : 'Los precios se cargan en Lista de precios.';
+}
+function trabCampo(t, campo, valor) { trabItems[t][campo] = valor; trabTotales(t); }
+function trabMaterial(t, valor) {
+    trabItems[t].material = valor;
+    if (esCasa(valor) && !trabItems[t].plotter.trim()) trabItems[t].plotter = 'Amanda Gráficos';
+    trabRender();
+}
+function trabAgregar() {
+    trabItems.push({ plotter: '', tipo: trabItems[0]?.tipo || '', material: '', largo: '', hojas: '', listo: false, enviado: false, med: [{ ...MED_VACIA }] });
+    trabRender();
+    document.querySelector('#trab-items .trab:last-child .form-group input')?.focus();
+}
+async function trabQuitar(t) {
+    const tr = trabLimpio(trabItems[t]);
+    if ((tr.medidas.length || tr.material) && !await confirmModal(`¿Quitar el trabajo ${t + 1}?`, 'Quitar')) return;
+    trabItems.splice(t, 1);
+    trabRender();
+    autoFillMinutos(true);
+}
+function medCampo(t, i, campo, valor) {
+    trabItems[t].med[i][campo] = valor;
+    trabTotales(t);
+    if (campo === 'c') autoFillMinutos(true);
+}
+function medAgregar(t) {
+    trabItems[t].med.push({ ...MED_VACIA });
+    trabRender();
+    document.querySelectorAll('#trab-items .trab')[t]?.querySelector('.med-row:last-child input')?.focus();
+}
+function medQuitar(t, i) {
+    trabItems[t].med.splice(i, 1);
+    trabRender();
+    autoFillMinutos(true);
+}
+// Un trabajo del formulario ya en números y sin renglones vacíos
+function trabLimpio(tr) {
+    const casa = esCasa(tr.material);
+    return {
+        plotter: tr.plotter.trim() || null, tipo: tr.tipo.trim() || null, material: tr.material || null,
+        largo: casa ? null : parseFloat(tr.largo) || null, hojas: casa ? parseFloat(tr.hojas) || null : null, listo: tr.listo, enviado: !casa && tr.enviado,
+        medidas: tr.med.map(m => ({ d: String(m.d).trim(), c: parseInt(m.c) || null, w: parseFloat(m.w) || null, h: parseFloat(m.h) || null })).filter(m => m.d || m.c || m.w || m.h)
+    };
+}
+// Columnas de producción del pedido. Con un solo trabajo queda todo en las columnas de siempre;
+// con varios (o uno impreso en casa, por las hojas) el detalle va en trabajos y las columnas guardan el resumen.
+function trabColumnas() {
+    let ts = trabItems.map(trabLimpio);
+    if (ts.length > 1) ts = ts.filter(tr => tr.plotter || tr.material || tr.largo || tr.medidas.length);
+    if (!ts.length) ts = [trabLimpio(trabItems[0])];
+    const uno = ts.length === 1 ? ts[0] : null, meds = uno ? uno.medidas : [];
+    return {
+        plotter_usado:   [...new Set(ts.map(tr => tr.plotter).filter(Boolean))].join(' + ') || null,
+        tipo_producto:   ts.find(tr => tr.tipo)?.tipo || null,
+        material_tipo:   uno ? uno.material : null,
+        largo_lamina_cm: uno ? uno.largo : null,
+        cantidad:        ts.reduce((s, tr) => s + tr.medidas.reduce((n, m) => n + (m.c || 0), 0), 0) || null,
+        ancho_cm:        meds.length === 1 ? meds[0].w : null,
+        alto_cm:         meds.length === 1 ? meds[0].h : null,
+        medidas:         meds.length > 1 || meds[0]?.d ? meds : null,
+        trabajos:        !uno ? ts : uno.hojas ? [{ ...uno, listo: false, enviado: false }] : null,
+    };
 }
 
 function editPedido(id) {
@@ -4113,18 +4213,14 @@ function editPedido(id) {
     document.getElementById('f-sena').value = p.sena != null ? p.sena : '';
     seleccionarCobrador(p.cobrado_por || 'Eli');
     document.getElementById('f-notas').value            = p.notas || '';
-    document.getElementById('f-tipo-producto').value    = p.tipo_producto || '';
-    medSet(medidasDe(p));
+    trabSet(trabajosDe(p));
     seleccionarCargadoPor(p.cargado_por || 'Eli');
     seleccionarOrigen(p.origen || '');
-    document.getElementById('f-plotter-usado').value        = p.plotter_usado || '';
     document.getElementById('f-minutos-diseno').value       = p.minutos_diseno != null ? p.minutos_diseno : '';
     document.getElementById('f-minutos-corte').value        = p.minutos_corte != null ? p.minutos_corte : '';
     document.getElementById('f-costo-materiales').value     = p.costo_materiales != null ? p.costo_materiales : '';
-    document.getElementById('f-largo-lamina').value         = p.largo_lamina_cm != null ? p.largo_lamina_cm : '';
     document.getElementById('f-costo-extra').value          = p.costo_extra != null ? p.costo_extra : '';
     document.getElementById('f-nota-cierre').value          = p.nota_cierre || '';
-    llenarSelectMaterial(p.material_tipo || '');
     setTimeout(actualizarGananciaForm, 0);
     presuSet(p.presupuesto || []);
     document.getElementById('btn-delete').style.display = 'inline-flex';
@@ -4165,7 +4261,6 @@ async function savePedido() {
         if (nuevoCliente) clienteId = nuevoCliente.id;
     }
 
-    const meds = medLimpias();
     const payload = {
         cliente_nombre:       nombre,
         cliente_whatsapp:     whatsapp,
@@ -4180,17 +4275,10 @@ async function savePedido() {
         notas:                document.getElementById('f-notas').value.trim() || null,
         cargado_por:          document.getElementById('f-cargado-por').value,
         origen:               document.getElementById('f-origen').value || null,
-        tipo_producto:        document.getElementById('f-tipo-producto').value.trim() || null,
-        // Con una sola medida se guarda como siempre; con varias, cantidad = total y el detalle va en medidas
-        cantidad:             medUnidades() || null,
-        ancho_cm:             meds.length === 1 ? meds[0].w : null,
-        alto_cm:              meds.length === 1 ? meds[0].h : null,
-        medidas:              meds.length > 1 || meds[0]?.d ? meds : null,
-        plotter_usado:        document.getElementById('f-plotter-usado').value.trim() || null,
+        ...trabColumnas(),
         minutos_diseno:       parseInt(document.getElementById('f-minutos-diseno').value) || null,
         minutos_corte:        parseInt(document.getElementById('f-minutos-corte').value) || null,
         costo_materiales:     parseFloat(document.getElementById('f-costo-materiales').value) || null,
-        material_tipo:        document.getElementById('f-material').value || null,
         costo_extra:          parseFloat(document.getElementById('f-costo-extra').value) || null,
         nota_cierre:          document.getElementById('f-nota-cierre').value.trim() || null,
         sena:                 parseFloat(document.getElementById('f-sena').value) || null,
@@ -4198,10 +4286,7 @@ async function savePedido() {
 
     const previo = id ? allPedidos.find(x => x.id === id) : null;
     if (!previo || previo.estado !== payload.estado) payload.estado_cambiado_at = new Date().toISOString();
-    // Largo en el rollo: solo se manda si se cargó o si ya tenía valor (así no falla si la columna todavía no existe)
-    const largoLam = parseFloat(document.getElementById('f-largo-lamina').value) || null;
-    if (largoLam != null || previo?.largo_lamina_cm != null) payload.largo_lamina_cm = largoLam;
-    // Presupuesto: igual, solo si hay ítems o ya tenía (columna jsonb presupuesto)
+    // Presupuesto: solo si hay ítems o ya tenía (columna jsonb presupuesto)
     const presu = presuItems.filter(it => String(it.d).trim() || parseFloat(it.p))
         .map(it => ({ c: parseInt(it.c) || null, d: String(it.d).trim(), p: parseFloat(it.p) || 0, r: !!it.r }));
     if (presu.length || previo?.presupuesto) payload.presupuesto = presu.length ? presu : null;
@@ -4215,8 +4300,6 @@ async function savePedido() {
     if (error) {
         errEl.textContent = /presupuesto/.test(error.message || '')
             ? 'Falta crear la columna presupuesto (jsonb) en Supabase (pedidos). Sacá los ítems del presupuesto o creala.'
-            : /largo_lamina_cm/.test(error.message || '')
-            ? 'Falta crear la columna largo_lamina_cm en Supabase (pedidos). Dejá el largo vacío o creala.'
             : /estado/.test(error.message || '') && payload.estado === 'espera_plotter'
             ? 'Supabase no acepta el estado "Esperando plotter" todavía (hay que sumarlo a la restricción de estado).'
             : 'Error al guardar. Intentá de nuevo.';
@@ -4539,9 +4622,11 @@ async function resolveCierre(guardar) {
 
 async function cambiarPlotter(id, valor) {
     const v = valor.trim() || null;
-    await sb.from('pedidos').update({ plotter_usado: v }).eq('id', id);
     const p = allPedidos.find(x => x.id === id);
-    if (p) p.plotter_usado = v;
+    const upd = { plotter_usado: v };
+    if (p?.trabajos?.length === 1) upd.trabajos = [{ ...p.trabajos[0], plotter: v }];
+    await sb.from('pedidos').update(upd).eq('id', id);
+    if (p) Object.assign(p, upd);
 }
 
 async function deleteRowPedido(id) {
@@ -6578,7 +6663,7 @@ function renderTarifaMatConfig() {
     el.innerHTML = `<table style="width:100%;border-collapse:collapse">` +
         tipos.map(tipo => `<tr>
             <td style="padding:3px 0;font-size:13px;font-weight:600;cursor:pointer" onclick="tarifaEditMatNombre(this,'${tipo}')">${esc(tipo)}</td>
-            <td style="text-align:right;padding:3px 6px;cursor:pointer" onclick="tarifaEditMatCosto(this,'${tipo}')">${formatPeso(mats[tipo])}/m²</td>
+            <td style="text-align:right;padding:3px 6px;cursor:pointer" onclick="tarifaEditMatCosto(this,'${tipo}')">${formatPeso(mats[tipo])}${esCasa(tipo) ? '/hoja' : '/m²'}</td>
             <td style="width:20px;text-align:right">
                 <span style="cursor:pointer;color:var(--gray-500);font-size:16px;line-height:1" onclick="tarifaBorrarMaterial('${tipo}')">×</span>
             </td>
@@ -6676,17 +6761,18 @@ function tiempoEditVal(td, tipo, campo) {
 }
 
 function autoFillMinutos(force = false) {
-    const tipo = document.getElementById('f-tipo-producto')?.value.trim();
-    const cant = medUnidades();
-    if (!tipo || !cant) return;
+    // Suma los tiempos de referencia de cada trabajo según su tipo de producto y cantidad
     const tiempos = tarifaConfig.tiempos_mo || {};
-    const key = Object.keys(tiempos).find(k => k.toLowerCase() === tipo.toLowerCase());
-    if (!key) return;
-    const ref = tiempos[key];
-    const elCorte  = document.getElementById('f-minutos-corte');
-    const elDiseno = document.getElementById('f-minutos-diseno');
-    if (ref.corte  != null && (force || !elCorte.value))  elCorte.value  = Math.round(ref.corte  * cant);
-    if (ref.diseno != null && (force || !elDiseno.value)) elDiseno.value = Math.round(ref.diseno * cant);
+    const suma = { corte: null, diseno: null };
+    trabItems.map(trabLimpio).forEach(tr => {
+        const cant = tr.medidas.reduce((s, m) => s + (m.c || 0), 0);
+        const key = tr.tipo && cant && Object.keys(tiempos).find(k => k.toLowerCase() === tr.tipo.toLowerCase());
+        if (key) ['corte', 'diseno'].forEach(c => { if (tiempos[key][c] != null) suma[c] = (suma[c] || 0) + tiempos[key][c] * cant; });
+    });
+    [['corte', 'f-minutos-corte'], ['diseno', 'f-minutos-diseno']].forEach(([c, id]) => {
+        const el = document.getElementById(id);
+        if (suma[c] != null && (force || !el.value)) el.value = Math.round(suma[c]);
+    });
 }
 
 async function tarifaAgregarMaterial() {
@@ -6704,12 +6790,7 @@ async function tarifaBorrarMaterial(tipo) {
     if (!await confirmModal(`¿Eliminar el tipo "${tipo}"?`)) return;
     delete tarifaConfig.materiales[tipo];
     await saveMateriales();
-    allPedidos.forEach(p => {
-        if (p.material_tipo === tipo) {
-            p.material_tipo = null;
-            sb.from('pedidos').update({ material_tipo: null }).eq('id', p.id);
-        }
-    });
+    cambiarMaterialEnPedidos(tipo, null);
     renderTarifaMatConfig();
     renderTarifa();
 }
@@ -6729,12 +6810,7 @@ function tarifaEditMatNombre(td, tipoViejo) {
             tarifaConfig.materiales[nuevo] = tarifaConfig.materiales[tipoViejo];
             delete tarifaConfig.materiales[tipoViejo];
             await saveMateriales();
-            allPedidos.forEach(p => {
-                if (p.material_tipo === tipoViejo) {
-                    p.material_tipo = nuevo;
-                    sb.from('pedidos').update({ material_tipo: nuevo }).eq('id', p.id);
-                }
-            });
+            cambiarMaterialEnPedidos(tipoViejo, nuevo);
         }
         renderTarifaMatConfig();
         renderTarifa();
@@ -6801,16 +6877,16 @@ function renderTarifa() {
         const precio    = p.precio_cliente || 0;
 
         // --- celda de materiales ---
-        const area_m2 = materialM2(p), hasDim = area_m2 > 0;
+        const tr1 = trabajosDe(p)[0], hasDim = !p.trabajos && materialM2(tr1) > 0;
         const tipoSel = matPedidos[p.id] || '';
         let costoMat  = 0;
         let matCell   = '';
 
         if (hasDim) {
-            const autoVal = tipoSel && mats[tipoSel] ? area_m2 * mats[tipoSel] : null;
+            const autoVal = costoTrabajo(tr1);
             costoMat = autoVal !== null ? autoVal : (p.costo_materiales || 0);
 
-            const tipoOpts = Object.keys(mats);
+            const tipoOpts = Object.keys(mats).filter(m => !esCasa(m));
             const opts = [`<option value="">— material</option>`,
                 ...tipoOpts.map(t => `<option value="${esc(t)}"${t===tipoSel?' selected':''}>${esc(t)}</option>`)
             ].join('');
@@ -6827,9 +6903,10 @@ function renderTarifa() {
                 ${costoDisplay}
             </td>`;
         } else {
-            costoMat = p.costo_materiales || 0;
+            costoMat = costoPedido(p).mat;
             const display = costoMat > 0 ? formatPeso(costoMat) : '<span class="text-gray" style="font-size:12px">+ agregar</span>';
-            matCell = `<td style="text-align:right;cursor:pointer" onclick="tarifaEditCell(this,'${p.id}','costo_materiales',${costoMat})">${display}</td>`;
+            // Con trabajos, el costo se arma en el pedido
+            matCell = `<td style="text-align:right;cursor:pointer" onclick="${p.trabajos ? `editPedido('${p.id}')` : `tarifaEditCell(this,'${p.id}','costo_materiales',${costoMat})`}">${display}</td>`;
         }
 
         // --- ganancia y precio sugerido ---
@@ -7725,6 +7802,7 @@ const LISTA_PROVEEDORES = [
     { key: 'pampa',    label: 'Pampa',    desc: 'Lo que nos cobra Pampa, sin IVA, por m². Estos materiales se eligen en el pedido y con ellos la Cola de impresión calcula el costo. Para cambiar un precio, escribilo y salí del campo.' },
     { key: 'dtf',      label: 'Once Again', desc: 'DTF textil y UV, sin IVA, por metro lineal. Desde el 10/12 el rollo es de 58 cm de ancho. Para cambiar el precio, escribilo y salí del campo.' },
     { key: 'impresia', label: 'Impresia', desc: `Papeles, tinta e insumos para imprimir y cortar en el taller. Precio por unidad (resma, blister o rollo), lista al ${LISTA_IMPRESIA_FECHA}. "x Mayor" es con compras de $300.000 o más. Solo de consulta: no se elige en los pedidos.` },
+    { key: 'casa',     label: 'En casa',  desc: 'Lo que imprimís vos con la Epson. El costo es por hoja A4, papel + tinta. Se eligen en el pedido en "Impreso en casa" y ahí cargás cuántas hojas usaste.' },
     { key: 'otros',    label: 'Otros',    desc: 'Materiales cargados a mano que no son de ninguna lista. Se eligen en el pedido igual que los de Pampa.' },
 ];
 let listaProv = 'pampa';
@@ -7789,25 +7867,25 @@ function renderListaPrecios() {
         usados.add(nombre);
         const i = window._listaNombres.push(nombre) - 1;
         const precio = mats[nombre];
-        const enUso = allPedidos.filter(p => p.material_tipo === nombre && p.estado !== 'entregado').length;
+        const enUso = allPedidos.filter(p => p.estado !== 'entregado' && trabajosDe(p).some(tr => tr.material === nombre)).length;
         return `<tr>
-            <td style="font-weight:600">${esc(nombre)}${enUso ? ` <span class="text-gray" style="font-size:11px;font-weight:400">· ${enUso} pedido${enUso > 1 ? 's' : ''} activo${enUso > 1 ? 's' : ''}</span>` : ''}</td>
+            <td style="font-weight:600">${esc(matNombre(nombre))}${enUso ? ` <span class="text-gray" style="font-size:11px;font-weight:400">· ${enUso} pedido${enUso > 1 ? 's' : ''} activo${enUso > 1 ? 's' : ''}</span>` : ''}</td>
             <td style="text-align:right;white-space:nowrap">${precio != null
                 ? `$ <input type="number" value="${precio}" step="100" min="0" style="width:100px;text-align:right" onchange="listaPrecioCambio(${i}, this.value)"> <span class="text-gray" style="font-size:11px">${unidad}</span>`
                 : `<span class="text-gray" style="font-size:12px">no cargado</span>`}</td>
-            <td style="text-align:right;white-space:nowrap" class="text-gray">${precio != null ? formatPeso(precio * (1 + IVA)) : ''}</td>
+            <td style="text-align:right;white-space:nowrap" class="text-gray">${precio != null && !esCasa(nombre) ? formatPeso(precio * (1 + IVA)) : ''}</td>
             <td style="width:24px;text-align:right">${precio != null ? `<span style="cursor:pointer;color:var(--gray-500);font-size:16px" title="Quitar" onclick="listaBorrar(${i})">×</span>` : ''}</td>
         </tr>`;
     };
     const tabla = (titulo, filas) => `<div class="table-wrap" style="margin-bottom:18px">
         <div class="table-wrap-header"><h3>${titulo}</h3></div>
-        <table><thead><tr><th>Material</th><th style="text-align:right">Sin IVA</th><th style="text-align:right">Con IVA</th><th></th></tr></thead>
+        <table><thead><tr><th>Material</th><th style="text-align:right">${listaProv === 'casa' ? 'Costo por hoja' : 'Sin IVA'}</th><th style="text-align:right">${listaProv === 'casa' ? '' : 'Con IVA'}</th><th></th></tr></thead>
         <tbody>${filas}</tbody></table></div>`;
 
     // Los nombres de Pampa y DTF se marcan como usados siempre, para que "Otros" quede igual en cualquier solapa
     LISTA_PAMPA.forEach(f => usados.add(nombrePampa(f)));
     LISTA_DTF.forEach(f => usados.add(f[1]));
-    const otros = Object.keys(mats).filter(n => !usados.has(n));
+    const otros = Object.keys(mats).filter(n => !usados.has(n) && !esCasa(n));
     const provs = LISTA_PROVEEDORES.filter(pv => pv.key !== 'otros' || otros.length);
     if (!provs.some(pv => pv.key === listaProv)) listaProv = 'pampa';
     document.getElementById('lista-precios-tabs').innerHTML = provs.map(pv =>
@@ -7834,6 +7912,9 @@ function renderListaPrecios() {
         });
     } else if (listaProv === 'dtf') {
         html += tabla(`<span class="badge ${PLOTTERS.dtf?.badge || ''}">Once Again</span> DTF`, LISTA_DTF.map(f => fila(f[1], '/m lineal')).join(''));
+    } else if (listaProv === 'casa') {
+        const casa = Object.keys(mats).filter(esCasa);
+        html += casa.length ? tabla('Impreso en casa', casa.map(n => fila(n, '/hoja')).join('')) : '<p class="text-gray" style="font-size:13px">Todavía no hay papeles. Sumalos con "Agregar material".</p>';
     } else if (listaProv === 'otros') {
         html += tabla('Otros materiales', otros.map(n => fila(n, '/m²')).join(''));
     } else if (listaProv === 'impresia') {
@@ -7873,16 +7954,18 @@ async function listaBorrar(i) {
     if (!nombre || !await confirmModal(`¿Quitar "${nombre}" de la lista? Los pedidos que lo usan quedan sin material.`)) return;
     delete tarifaConfig.materiales[nombre];
     await saveMateriales();
-    allPedidos.forEach(p => {
-        if (p.material_tipo === nombre) { p.material_tipo = null; sb.from('pedidos').update({ material_tipo: null }).eq('id', p.id); }
-    });
+    cambiarMaterialEnPedidos(nombre, null);
     renderListaPrecios();
 }
 
 async function listaAgregar() {
-    const nombre = await promptValor({ titulo: 'Nuevo material', label: 'Nombre (si es de Pampa, empezá con el código)', placeholder: 'ej: 20103 · Vinilo UV + Corte Prof' });
+    const casa = listaProv === 'casa';
+    let nombre = await promptValor(casa
+        ? { titulo: 'Nuevo papel', label: 'Nombre del papel', placeholder: 'ej: Opalina 180 g' }
+        : { titulo: 'Nuevo material', label: 'Nombre (si es de Pampa, empezá con el código)', placeholder: 'ej: 20103 · Vinilo UV + Corte Prof' });
     if (!nombre) return;
-    const costo = await promptValor({ titulo: `Precio de "${nombre}"`, label: 'Precio sin IVA ($ por m² o por metro lineal)', tipo: 'number', placeholder: '0' });
+    if (casa && !esCasa(nombre)) nombre = CASA + nombre;
+    const costo = await promptValor({ titulo: `Precio de "${matNombre(nombre)}"`, label: casa ? 'Costo por hoja A4 ($, papel + tinta)' : 'Precio sin IVA ($ por m² o por metro lineal)', tipo: 'number', placeholder: '0' });
     if (!costo) return;
     tarifaConfig.materiales[nombre] = Number(costo);
     await saveMateriales();
@@ -7899,6 +7982,7 @@ const COLA_COLOR = { rojo: '#ef4444', amarillo: '#eab308', verde: '#22c55e' };
 
 function colaPlotterKey(txt, material) {
     const m = (material || '').toLowerCase();
+    if (esCasa(material)) return 'propio';
     if (m.startsWith('dtf')) return 'dtf';
     if (/^\d{5}/.test(m)) return 'pampa';
     const t = (txt || '').toLowerCase();
@@ -7915,11 +7999,12 @@ const COLA_PLOTTERS = {
     sin:    { label: 'Sin plotter', badge: 'badge-recibido' },
 };
 
-// Largo que ocupa el pedido en el rollo: el cargado, o estimado con medidas × cantidad / ancho del rollo
-function colaLargo(p) {
-    if (p.largo_lamina_cm) return { cm: Number(p.largo_lamina_cm), aprox: false };
-    const m2 = areaPedido(p);
-    if (m2) return { cm: Math.ceil(Math.round(m2 * 1e6) / 100 / COLA_ANCHO_ROLLO), aprox: true };
+// Largo que ocupa un trabajo en el rollo: el cargado, o estimado con medidas × cantidad / ancho del rollo
+function colaLargo(tr) {
+    if (esCasa(tr.material)) return { cm: 0, aprox: false };
+    if (tr.largo) return { cm: Number(tr.largo), aprox: false };
+    const m2 = areaMedidas(tr.medidas || []);
+    if (m2) return { cm: Math.ceil(Math.round(m2 * 1e6) / 100 / anchoRollo(tr.material)), aprox: true };
     return { cm: 0, aprox: true };
 }
 
@@ -7944,26 +8029,31 @@ function colaFechaCorta(iso) {
 
 function colaGrupos() {
     const grupos = {};
+    // Cada trabajo va al grupo de su plotter y material; los que ya están listos o mandados no aparecen
     allPedidos.filter(p => p.estado === 'espera_plotter').forEach(p => {
-        const plotter = colaPlotterKey(p.plotter_usado, p.material_tipo);
-        const material = p.material_tipo || 'Sin material';
-        const key = plotter + '|' + material;
-        (grupos[key] ||= { plotter, material, pedidos: [] }).pedidos.push(p);
+        const ts = trabajosDe(p);
+        ts.filter(tr => !tr.listo && !tr.enviado).forEach(tr => {
+            const plotter = colaPlotterKey(tr.plotter, tr.material);
+            const material = tr.material || 'Sin material';
+            const key = plotter + '|' + material;
+            (grupos[key] ||= { plotter, material, pedidos: [] }).pedidos.push({ ...p, _tr: tr, _varios: ts.length > 1 });
+        });
     });
     return Object.values(grupos).map(g => {
-        g.pedidos.forEach(p => { p._largo = colaLargo(p); p._mandar = colaMandarAntes(p.fecha_entrega); });
+        g.pedidos.forEach(p => { p._largo = colaLargo(p._tr); p._mandar = colaMandarAntes(p.fecha_entrega); });
         g.pedidos.sort((a, b) => (a._mandar || '9999').localeCompare(b._mandar || '9999'));
         g.largo = Math.round(g.pedidos.reduce((s, p) => s + p._largo.cm, 0) * 10) / 10;
         g.aprox = g.pedidos.some(p => p._largo.aprox);
         const precio = tarifaConfig.materiales?.[g.material];
-        g.costo = precio ? (g.largo / 100) * (COLA_ANCHO_ROLLO / 100) * precio : null;
+        g.hojas = esCasa(g.material) ? g.pedidos.reduce((s, p) => s + (Number(p._tr.hojas) || 0), 0) : null;
+        g.costo = !precio ? null : g.hojas != null ? g.hojas * precio : (g.largo / 100) * (COLA_ANCHO_ROLLO / 100) * precio;
         g.mandar = g.pedidos.find(p => p._mandar)?._mandar || null;
         const dias = g.mandar ? diasParaEntrega(g.mandar) : null;
         if (dias !== null && dias <= 0)       { g.nivel = 'rojo';     g.estado = dias < 0 ? '¡Atrasado! Mandar hoy' : 'Mandar hoy'; }
         else if (dias !== null && dias <= 2)  { g.nivel = 'amarillo'; g.estado = `Mandar ${dias === 1 ? 'mañana' : 'en 2 días'} (${colaFechaCorta(g.mandar)})`; }
         else if (g.largo >= COLA_ANCHO_ROLLO) { g.nivel = 'amarillo'; g.estado = 'Ya junta 1 m o más: conviene mandar'; }
         else { g.nivel = 'verde'; g.estado = g.mandar ? `Puede esperar · mandar antes del ${colaFechaCorta(g.mandar)}` : 'Puede esperar (sin fecha de entrega)'; }
-        if (g.plotter === 'propio') { g.nivel = 'verde'; g.estado = 'No va al plotter: pasalo a "En preparación"'; }
+        if (g.plotter === 'propio') { g.nivel = 'verde'; g.estado = g.pedidos.some(p => p._varios) ? 'Se imprime en casa: tildalo como listo en el pedido' : 'No va al plotter: pasalo a "En preparación"'; }
         if (g.plotter === 'sin') g.estado += ' · elegí el material o el plotter en el pedido';
         g.orden = { rojo: 0, amarillo: 1, verde: 2 }[g.nivel];
         return g;
@@ -7982,16 +8072,16 @@ function renderColaPlotter() {
         ${!grupos.length ? '<div class="text-gray" style="font-size:13px">No hay nada esperando. Pasá un pedido a "Esperando plotter" cuando su archivo esté listo.</div>' :
         grupos.map((g, i) => `<div style="background:var(--white);border:2px solid var(--line);border-left:8px solid ${COLA_COLOR[g.nivel]};border-radius:10px;box-shadow:3px 3px 0 var(--line);padding:14px 16px;margin-bottom:12px">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">
-                <div style="font-weight:700;font-size:15px"><span class="badge ${COLA_PLOTTERS[g.plotter].badge}">${COLA_PLOTTERS[g.plotter].label}</span> ${esc(g.material)}</div>
+                <div style="font-weight:700;font-size:15px"><span class="badge ${COLA_PLOTTERS[g.plotter].badge}">${COLA_PLOTTERS[g.plotter].label}</span> ${esc(matNombre(g.material))}</div>
                 <div style="font-weight:700;font-size:13px;color:${COLA_COLOR[g.nivel]}">${g.estado}</div>
             </div>
             <div style="font-size:13px;color:var(--gray-700);margin:6px 0 8px">
-                ${g.pedidos.length} pedido${g.pedidos.length > 1 ? 's' : ''} · <b>${g.aprox ? '~' : ''}${g.largo} cm</b> en el rollo
+                ${g.pedidos.length} pedido${g.pedidos.length > 1 ? 's' : ''} · ${g.hojas != null ? `<b>${g.hojas || '—'} hoja${g.hojas !== 1 ? 's' : ''} A4</b>` : `<b>${g.aprox ? '~' : ''}${g.largo} cm</b> en el rollo`}
                 ${g.costo != null ? ` · costo aprox. <b>${hideMontos ? '$***' : formatPeso(g.costo)}</b>` : ''}
             </div>
             ${g.pedidos.map(p => `<div onclick="editPedido('${p.id}')" style="display:flex;gap:10px;align-items:center;font-size:13px;padding:5px 0;border-top:1px dashed var(--gray-200);cursor:pointer">
-                ${campanitaAlerta(p)}<span style="font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.cliente_nombre)} · ${esc(p.descripcion || '')}</span>
-                <span style="white-space:nowrap" title="${p._largo.aprox ? 'Estimado con medidas y cantidad. Cargá el largo real en el pedido.' : ''}">${p._largo.cm ? (p._largo.aprox ? '~' : '') + p._largo.cm + ' cm' : '<span class="text-gray">sin largo</span>'}</span>
+                ${campanitaAlerta(p)}<span style="font-weight:600;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.cliente_nombre)} · ${esc((p._varios && (p._tr.medidas || []).map(m => m.d).filter(Boolean).join(', ')) || p.descripcion || '')}</span>
+                <span style="white-space:nowrap" title="${p._largo.aprox ? 'Estimado con medidas y cantidad. Cargá el largo real en el pedido.' : ''}">${g.hojas != null ? (p._tr.hojas ? p._tr.hojas + ' hoja' + (p._tr.hojas > 1 ? 's' : '') : '<span class="text-gray">sin hojas</span>') : p._largo.cm ? (p._largo.aprox ? '~' : '') + p._largo.cm + ' cm' : '<span class="text-gray">sin largo</span>'}</span>
                 <span style="white-space:nowrap;min-width:110px;text-align:right" class="text-gray">${p.fecha_entrega ? 'entrega ' + formatDate(p.fecha_entrega.slice(0, 10)) : 'sin fecha'}</span>
             </div>`).join('')}
             ${g.plotter === 'propio' ? '' : `<div style="text-align:right;margin-top:10px"><button class="btn btn-yellow" onclick="mandarGrupoPlotter(${i})">📤 Mandar ahora</button></div>`}
@@ -8023,7 +8113,7 @@ function mandarGrupoPlotter(i) {
     showView('nuevo-envio');
     document.getElementById('env-plotter').value = PLOTTERS[g.plotter] ? g.plotter : 'pampa';
     document.getElementById('env-observacion').value = `${g.material} · ${g.aprox ? '~' : ''}${g.largo} cm`;
-    renderEnvioPedidosList(g.pedidos.map(p => p.id));
+    renderEnvioPedidosList([...new Set(g.pedidos.map(p => p.id))]);
 }
 
 
@@ -8134,7 +8224,17 @@ async function saveEnvio() {
     }
 
     // Los pedidos del envío que estaban "Esperando plotter" pasan solos a "Plotter"
-    const aPlotter = pedidos_ids.filter(pid => allPedidos.find(p => p.id === pid)?.estado === 'espera_plotter');
+    // Si tienen varios trabajos, se marca como mandado lo de este plotter y el pedido pasa recién cuando no falta mandar nada a otro
+    const aPlotter = [];
+    for (const pid of pedidos_ids) {
+        const p = allPedidos.find(x => x.id === pid);
+        if (p?.estado !== 'espera_plotter') continue;
+        const key = tr => colaPlotterKey(tr.plotter, tr.material);
+        if (!(p.trabajos?.length > 1) || !p.trabajos.some(tr => key(tr) === plotter)) { aPlotter.push(pid); continue; }
+        const trabajos = p.trabajos.map(tr => key(tr) === plotter ? { ...tr, enviado: true } : tr);
+        await sb.from('pedidos').update({ trabajos }).eq('id', pid);
+        if (!trabajos.some(tr => !tr.listo && !tr.enviado && key(tr) !== 'propio')) aPlotter.push(pid);
+    }
     if (aPlotter.length) {
         await sb.from('pedidos').update({ estado: 'plotter', estado_cambiado_at: new Date().toISOString() }).in('id', aPlotter);
     }
