@@ -559,7 +559,7 @@
         .btn-danger { background: var(--white); color: #c8102e; border-color: var(--line); }
         .btn-danger:hover:not(:disabled) { background: #fff3f0; }
 
-        .form-actions { display: flex; gap: 12px; margin-top: 32px; align-items: center; }
+        .form-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 32px; align-items: center; }
 
         /* FILTERS */
         .filters { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -1825,7 +1825,8 @@
                 <div class="form-actions">
                     <button class="btn btn-primary" id="btn-guardar" onclick="savePedido()">Guardar pedido</button>
                     <button class="btn btn-ghost" id="btn-cancelar" onclick="cancelForm()">Cancelar</button>
-                    <button class="btn btn-danger" id="btn-delete" style="display:none;margin-left:auto" onclick="deletePedido()">Eliminar</button>
+                    <button class="btn btn-ghost" id="btn-duplicar" style="display:none;margin-left:auto" onclick="duplicarPedido()" title="Crea un pedido nuevo con estos mismos datos">Duplicar</button>
+                    <button class="btn btn-danger" id="btn-delete" style="display:none" onclick="deletePedido()">Eliminar</button>
                 </div>
                 <p id="form-error" class="error-msg" style="display:none"></p>
             </div>
@@ -3902,7 +3903,7 @@ function buildTable(pedidos, hidePrices = false) {
                         <td class="col-ingresado">${(p.fecha_pedido || p.created_at) ? fechaIngresado(p.fecha_pedido || p.created_at) : '<span class="text-gray">—</span>'}</td>
                         <td>${badgeEntrega(p)}</td>
                         <td><button class="delete-row-btn" onclick="deleteRowPedido('${p.id}')" title="Eliminar"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="1" y1="1" x2="13" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></button></td>
-                        <td><button class="delete-row-btn" onclick="editPedido('${p.id}')" title="Editar" style="opacity:0.4;filter:none"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9.5 2.5l2 2L4 12H2v-2L9.5 2.5z" style="stroke:var(--black)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
+                        <td style="white-space:nowrap"><button class="delete-row-btn" onclick="editPedido('${p.id}')" title="Editar" style="opacity:0.4;filter:none"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M9.5 2.5l2 2L4 12H2v-2L9.5 2.5z" style="stroke:var(--black)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="delete-row-btn" onclick="duplicarPedido('${p.id}')" title="Duplicar" aria-label="Duplicar pedido" style="opacity:0.4;filter:none;margin-left:6px"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M5 5h7v7H5zM9 5V2H2v7h3" style="stroke:var(--black)" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg></button></td>
                     </tr>`).join('')}
             </tbody>
         </table>`;
@@ -4045,6 +4046,7 @@ function resetForm() {
     document.getElementById('f-cliente-id').value = '';
     document.getElementById('form-title').textContent = 'Nuevo pedido';
     document.getElementById('btn-delete').style.display = 'none';
+    document.getElementById('btn-duplicar').style.display = 'none';
     document.getElementById('form-error').style.display = 'none';
     ['f-nombre','f-whatsapp','f-fecha-pedido','f-fecha-entrega','f-descripcion','f-notas','f-precio',
      'f-minutos-diseno','f-minutos-corte','f-costo-materiales','f-costo-extra','f-nota-cierre','f-sena']
@@ -4247,6 +4249,32 @@ function editPedido(id) {
     setTimeout(actualizarGananciaForm, 0);
     presuSet(p.presupuesto || []);
     document.getElementById('btn-delete').style.display = 'inline-flex';
+    document.getElementById('btn-duplicar').style.display = 'inline-flex';
+}
+
+// Pedido nuevo con los datos de otro: desde la lista (con id) o de lo que está en pantalla (sin id).
+// Se copia lo que se repite (cliente, descripción, precio, trabajos, presupuesto) y se limpia lo propio
+// del anterior: fechas, estado, cobro, seña y cierre. No se guarda nada hasta tocar "Guardar pedido".
+function duplicarPedido(id) {
+    if (id) {
+        if (!allPedidos.some(x => x.id === id)) return;
+        editPedido(id);
+    }
+    document.getElementById('pedido-id').value = '';
+    document.getElementById('form-title').textContent = 'Nuevo pedido (copia)';
+    document.getElementById('form-error').style.display = 'none';
+    ['f-fecha-pedido','f-fecha-entrega','f-sena','f-costo-extra','f-nota-cierre']
+        .forEach(campo => { document.getElementById(campo).value = ''; });
+    document.getElementById('f-estado').value = 'recibido';
+    presuTipo('presupuesto');
+    seleccionarCobrado('false');
+    seleccionarCobrador('Eli');
+    trabItems.forEach(tr => Object.assign(tr, { listo: false, enviado: false, entregado: false }));
+    trabRender();
+    actualizarGananciaForm();
+    document.getElementById('btn-delete').style.display = 'none';
+    document.getElementById('btn-duplicar').style.display = 'none';
+    document.getElementById('form-title').scrollIntoView({ block: 'center' });
 }
 
 function setFormLoading(loading) {
@@ -4256,6 +4284,7 @@ function setFormLoading(loading) {
     btnGuardar.disabled    = loading;
     btnCancelar.disabled   = loading;
     btnDelete.disabled     = loading;
+    document.getElementById('btn-duplicar').disabled = loading;
     btnGuardar.textContent = loading ? 'Guardando...' : 'Guardar pedido';
 }
 
