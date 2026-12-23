@@ -42,7 +42,8 @@ producción, costos y cobros. Desplegado en `gestion.amandagraficos.store`.
 - `muestras` — muestras a medida mandadas a negocios para conseguir clientes (negocio, rubro, contacto,
   que_se_mando, fecha_envio, estado 'enviada'|'respondio'|'compro'|'no', cliente_id, notas). Vista "Muestras
   a medida" dentro de Clientes; se carga aparte (`loadMuestras`), no en `loadAll`.
-- `envios_plotter` — registro de envíos al plotter.
+- `envios_plotter` — registro de envíos al plotter. **Un envío = una lámina** (`archivo`, `material`, `ancho_cm`, `largo_cm`,
+  `orden_plotter`). `envioCuenta` calcula m² (Pampa redondea a 0,1) y precio esperado; `envioDiferencia` avisa si cobran de más.
 - `tarifa_config` — config única (id = 1): `valor_hora`, `margen` (margen objetivo en %),
   `materiales` (objeto con precio por m² según tipo de material), `meta_mensual` (meta de ganancia neta
   del mes = cobrado − gastos, se ve en Estadísticas; si falta, el front la guarda en localStorage).
@@ -163,6 +164,8 @@ costo, venta y ganancia por pieza, con un margen objetivo configurable.
 - Nombres de columnas en Supabase en snake_case y en español (`cliente_nombre`,
   `costo_materiales`, etc.). Mantener ese estilo.
 - Evitar combinaciones de azul + amarillo en lo visual (preferencia de marca).
+- **Modo ninja** (`data-ninja` en `<html>`, localStorage `ag-ninja`): tapa marca y montos con CSS sobre `<span class="nj">`;
+  no cambia los textos reales, así los mensajes a clientes siguen diciendo Amanda Gráficos.
 
 ---
 

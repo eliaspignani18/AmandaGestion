@@ -503,6 +503,7 @@
             .pedido-cols > .form-grid + .form-grid { border-left: none; padding-left: 0; border-top: 1px solid var(--gray-300); padding-top: 20px; }
         }
         .form-group { display: flex; flex-direction: column; gap: 6px; }
+        #view-nuevo-envio .form-group { min-width: 0; }
         .form-group.full { grid-column: 1 / -1; }
 
         label { font-size: 13px; font-weight: 600; color: var(--gray-700); }
@@ -1189,7 +1190,7 @@
             if (t === 'suave-osc') t = 'dark';
             if (!TEMAS.includes(t)) t = 'dark';
             const h = document.documentElement;
-            h.dataset.theme = t;
+            h.dataset.theme = h.dataset.ninja ? 'light' : t;     // el modo ninja va siempre en claro
             delete h.dataset.suave;
             h.dataset.tema = t;
             const lbl = document.getElementById('tema-label');
@@ -1203,6 +1204,119 @@
             try { localStorage.setItem('ag-tema', nuevo); } catch (e) {}
         }
         document.addEventListener('DOMContentLoaded', () => aplicarTema(document.documentElement.dataset.tema));
+    </script>
+
+    <!-- MODO NINJA (23/12/2026): el sistema con cara de planilla de oficina, sin marca y con los montos tapados.
+         Se prende por computadora (localStorage 'ag-ninja') con el botón del menú o Ctrl+Shift+X.
+         Los textos no se cambian: se envuelven en <span class="nj"> y el CSS muestra otra cosa. Así los mensajes
+         para clientes y lo que se guarda siguen diciendo Amanda Gráficos. -->
+    <style id="modo-ninja">
+        html[data-ninja] {
+            --black: #1f2937; --line: #d5dae1; --on-yellow: #1f2937;
+            --white: #ffffff; --cream: #f4f5f7; --cream-200: #eceff3; --cream-300: #dfe4ea;
+            --gray-50: #f9fafb; --gray-100: #f3f4f6; --gray-200: #e5e7eb; --gray-300: #d1d5db;
+            --gray-400: #9ca3af; --gray-500: #6b7280; --gray-600: #4b5563; --gray-700: #374151;
+            --yellow: #dfe6ee; --yellow-dark: #64809c; --lila: #dfe6ee;
+            --radius: 4px;
+            --font-display: "Segoe UI", Arial, sans-serif; --font-mono: "Segoe UI", Arial, sans-serif;
+            --shadow-stamp: none; --shadow-stamp-hover: none; --shadow-stamp-press: none; --sombra-panel: none;
+        }
+        html[data-ninja] body { background: #f4f5f7; }
+        html[data-ninja] .view-header h2, html[data-ninja] .login-card h1, html[data-ninja] .cotiz-pack-col-title {
+            background: none; border: 0; border-radius: 0; box-shadow: none; padding: 0;
+            color: #1f2937; font-size: 20px; font-weight: 600; transform: none;
+        }
+        html[data-ninja] .table-wrap-header h3, html[data-ninja] .cotiz-section-title { font-size: 15px; font-weight: 600; }
+        html[data-ninja] .card-label::before, html[data-ninja] .pipeline-title::before { content: none; }
+        html[data-ninja] .card, html[data-ninja] .pipeline, html[data-ninja] .table-wrap, html[data-ninja] .form-card,
+        html[data-ninja] .cotiz-section, html[data-ninja] .idea-card, html[data-ninja] .tarea-card, html[data-ninja] .modal {
+            border-width: 1px; border-radius: 4px; box-shadow: none;
+        }
+        html[data-ninja] .card-value { font-size: 22px; font-weight: 600; }
+        html[data-ninja] .btn, html[data-ninja] .nav-btn, html[data-ninja] .filter-btn, html[data-ninja] .badge { border-radius: 4px; box-shadow: none; transform: none; }
+        html[data-ninja] .btn { border-width: 1px; }
+        /* Sin filas ni etiquetas de colores */
+        html[data-ninja] tr.fila-estado td { background: none; }
+        html[data-ninja] tr.fila-estado:hover td { background: #f3f4f6; }
+        html[data-ninja] tr.fila-estado td:first-child { box-shadow: none; }
+        html[data-ninja] td { padding-top: 9px; padding-bottom: 9px; }
+        html[data-ninja] .badge { background: #eef1f4; color: #374151; border-color: #d5dae1; }
+        html[data-ninja] .main [style*="background:#"], html[data-ninja] .main [style*="border-left"], html[data-ninja] .stage-bar,
+        html[data-ninja] .main img, html[data-ninja] .main svg { filter: grayscale(1); }
+        html[data-ninja] .main [style*="box-shadow"] { box-shadow: none !important; }
+        html[data-ninja] .card-value.green, html[data-ninja] .card-value.orange, html[data-ninja] .card-value.red { color: #1f2937; }
+        /* Marca */
+        html[data-ninja] .brand-logo, html[data-ninja] .login-card img, html[data-ninja] .brand-text > span:not(.nj), html[data-ninja] .solo-normal { display: none !important; }
+        html[data-ninja] .nj > span { display: none; }
+        html[data-ninja] .nj-marca::before { content: "Propio"; }
+        html[data-ninja] .nj-caja::before { content: "Caja"; }
+        html[data-ninja] .brand-text .nj-marca::before, html[data-ninja] .login-card .nj-marca::before { content: "Panel de gestión"; }
+        html[data-ninja] .brand-text strong .nj { font: inherit; color: inherit; text-transform: none; letter-spacing: 0; }
+        html[data-ninja] input[value*="Amanda"]:not(:focus) { color: transparent; }
+        /* Montos: se ven al pasar el mouse por arriba */
+        html[data-ninja] .nj-monto::before { content: "$ •••"; font-weight: 400; color: #9ca3af; }
+        html[data-ninja] .nj-monto:hover::before { content: none; }
+        html[data-ninja] .nj-monto:hover > span { display: inline; }
+    </style>
+    <script>
+        const NINJA_ICONO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="3" y="3" width="26" height="26" rx="3" fill="#64809c"/><path d="M3 12h26M3 20h26M12 3v26" stroke="#fff" stroke-width="2"/></svg>');
+        const NINJA_NORMAL = { titulo: document.title, icono: document.querySelector('link[rel=icon]').getAttribute('href') };
+        // "Amanda" sola es el negocio (Caja); con otro nombre atrás puede ser una clienta y no se toca
+        const NINJA_RE = /(Amanda Gráficos)|(\bAmanda\b(?! [A-ZÁÉÍÓÚÑ]))|(-?\$\s?-?\d[\d.,]*)/g;
+        const NINJA_NO = 'script,style,textarea,select,option,datalist,title,svg,[contenteditable],.nj';
+        function ninjaEnvolver(raiz) {
+            if (raiz.nodeType === 1 && raiz.closest(NINJA_NO)) return;
+            const textos = [];
+            if (raiz.nodeType === 3) textos.push(raiz);
+            else if (raiz.nodeType === 1) {
+                const w = document.createTreeWalker(raiz, NodeFilter.SHOW_TEXT);
+                while (w.nextNode()) textos.push(w.currentNode);
+            }
+            textos.forEach(t => {
+                if (!t.parentElement || t.parentElement.closest(NINJA_NO) || t.data.search(NINJA_RE) < 0) return;
+                const f = document.createDocumentFragment();
+                let i = 0;
+                for (const m of t.data.matchAll(NINJA_RE)) {
+                    f.append(t.data.slice(i, m.index));
+                    const s = document.createElement('span'), d = document.createElement('span');
+                    s.className = 'nj ' + (m[1] ? 'nj-marca' : m[2] ? 'nj-caja' : 'nj-monto');
+                    d.textContent = m[0];
+                    s.append(d); f.append(s);
+                    i = m.index + m[0].length;
+                }
+                f.append(t.data.slice(i));
+                t.replaceWith(f);
+            });
+        }
+        const ninjaObs = new MutationObserver(ms => ms.forEach(m => m.type === 'characterData' ? ninjaEnvolver(m.target) : m.addedNodes.forEach(ninjaEnvolver)));
+        function aplicarNinja(on) {
+            const h = document.documentElement;
+            if (on) h.dataset.ninja = '1'; else delete h.dataset.ninja;
+            document.title = on ? 'Panel de gestión' : NINJA_NORMAL.titulo;
+            document.querySelectorAll('link[rel=icon],link[rel=apple-touch-icon]').forEach(l => {
+                l.type = on ? 'image/svg+xml' : 'image/png';
+                l.href = on ? NINJA_ICONO : NINJA_NORMAL.icono;
+            });
+            aplicarTema(h.dataset.tema);
+            ninjaObs.disconnect();
+            if (on) {
+                if (document.body) ninjaEnvolver(document.body);
+                ninjaObs.observe(h, { childList: true, subtree: true, characterData: true });
+            }
+            const lbl = document.getElementById('ninja-label');
+            if (lbl) lbl.textContent = on ? 'Vista normal' : 'Modo ninja';
+        }
+        function toggleNinja() {
+            const on = !document.documentElement.dataset.ninja;
+            try { localStorage.setItem('ag-ninja', on ? '1' : '0'); } catch (e) {}
+            aplicarNinja(on);
+        }
+        const ninjaGuardado = () => { try { return localStorage.getItem('ag-ninja') === '1'; } catch (e) { return false; } };
+        if (ninjaGuardado()) aplicarNinja(true);
+        document.addEventListener('DOMContentLoaded', () => { if (ninjaGuardado()) aplicarNinja(true); });
+        document.addEventListener('keydown', e => {
+            if (e.ctrlKey && e.shiftKey && e.code === 'KeyX') { e.preventDefault(); toggleNinja(); }
+        });
     </script>
 </head>
 <body>
@@ -1412,7 +1526,8 @@
             <button class="nav-btn" data-view="tareas" onclick="showView('tareas')"><i data-lucide="check-square"></i> Tareas</button>
             <button class="nav-btn" data-view="tarifa" onclick="showView('tarifa')"><i data-lucide="settings"></i> Ajustes</button>
         </nav>
-        <button class="logout-btn theme-toggle" onclick="toggleTema()" title="Cambiar entre Claro y Oscuro"><i data-lucide="palette"></i> <span id="tema-label">Modo</span></button>
+        <button class="logout-btn theme-toggle" onclick="toggleNinja()" title="Ctrl + Shift + X"><i data-lucide="monitor"></i> <span id="ninja-label">Modo ninja</span></button>
+        <button class="logout-btn theme-toggle solo-normal" onclick="toggleTema()" title="Cambiar entre Claro y Oscuro"><i data-lucide="palette"></i> <span id="tema-label">Modo</span></button>
         <button class="logout-btn" onclick="logout()">Cerrar sesión</button>
     </div>
 
@@ -1930,6 +2045,7 @@
                 <button class="filter-btn"        id="fenv-plt-pampa"      onclick="setFilterEnvioPlotter('pampa',this)">Pampa</button>
                 <button class="filter-btn"        id="fenv-plt-dtf"        onclick="setFilterEnvioPlotter('dtf',this)">Once Again</button>
             </div>
+            <div id="envios-resumen"></div>
             <div class="table-wrap">
                 <div id="envios-table"></div>
             </div>
@@ -1978,6 +2094,27 @@
                         </select>
                     </div>
                     <div class="form-group">
+                        <label>Nombre del archivo</label>
+                        <input type="text" id="env-archivo" placeholder="Ej: 20103-2212" autocomplete="off">
+                    </div>
+                    <div class="form-group">
+                        <label>Material</label>
+                        <select id="env-material" onchange="envioEstimado()"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>Medida de la lámina (cm)</label>
+                        <div style="display:flex;align-items:center;gap:8px">
+                            <input type="number" id="env-ancho" style="min-width:0;flex:1" placeholder="ancho" step="0.1" min="0" aria-label="Ancho en cm" oninput="envioEstimado()">
+                            <span class="text-gray">×</span>
+                            <input type="number" id="env-largo" style="min-width:0;flex:1" placeholder="largo" step="0.1" min="0" aria-label="Largo en cm" oninput="envioEstimado()">
+                        </div>
+                        <div id="env-estimado" class="text-gray" style="font-size:12px;margin-top:4px"></div>
+                    </div>
+                    <div class="form-group">
+                        <label>Nº de orden del plotter</label>
+                        <input type="text" id="env-orden" placeholder="Ej: 3245 (cuando te la pasan)" autocomplete="off">
+                    </div>
+                    <div class="form-group">
                         <label>Estado *</label>
                         <select id="env-estado" onchange="toggleEnvioMonto()">
                             <option value="enviado">Sin precio aún</option>
@@ -1987,12 +2124,13 @@
                         </select>
                     </div>
                     <div class="form-group" id="env-monto-group" style="display:none">
-                        <label>Monto ($) *</label>
-                        <input type="number" id="env-monto" placeholder="0" step="1" min="0">
+                        <label>Lo que cobraron ($)</label>
+                        <input type="number" id="env-monto" placeholder="0" step="1" min="0" oninput="envioEstimado()">
                     </div>
                     <div class="form-group full">
                         <label>Pedidos incluidos en esta lámina</label>
                         <div class="env-pedidos-list" id="env-pedidos-list"></div>
+                        <label style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:400;margin-top:6px;cursor:pointer"><input type="checkbox" id="env-ver-mas" style="width:auto" onchange="envioVerMas()"> Mostrar también los pedidos de los últimos 60 días</label>
                     </div>
                     <div class="form-group full">
                         <label>Observación</label>
@@ -7421,12 +7559,66 @@ function esc(str) {
 
 // ─── ENVÍOS AL PLOTTER ───────────────────────────────────────────────────────
 
+// Cada envío es UNA lámina, para poder compararla con un renglón de la orden del plotter.
+// Pampa cobra por m² redondeado a 0,1 (55 cm → 0,50 · 71,9 cm → 0,70). El DTF va por metro lineal, sin redondear.
+function envioCuenta(e) {
+    const largo = Number(e.largo_cm) || 0, precio = tarifaConfig.materiales?.[e.material] || 0;
+    if (!largo) return { cant: 0, unidad: 'm²', estimado: null, precio };
+    if ((e.material || '').startsWith('DTF')) {
+        return { cant: largo / 100, unidad: 'm', estimado: precio ? Math.round(largo / 100 * precio) : null, precio };
+    }
+    const m2 = (Number(e.ancho_cm) || COLA_ANCHO_ROLLO) * largo / 10000;
+    const cant = Math.max(Math.ceil(Math.round(m2 * 10000) / 1000 - 0.5) / 10, 0.1);
+    return { cant, unidad: 'm²', estimado: precio ? Math.round(cant * precio) : null, precio };
+}
+// Lo cobrado contra lo esperado. Hasta 0,1 m² de diferencia es redondeo: no avisa.
+function envioDiferencia(e) {
+    const c = envioCuenta(e);
+    if (!e.monto || c.estimado == null) return null;
+    const dif = Number(e.monto) - c.estimado;
+    return Math.abs(dif) <= c.precio * 0.1 + 1 ? 0 : dif;
+}
+const envioCm = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 1 });
+const envioCant = c => c.cant.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + c.unidad;
+const plataEnvio = n => hideMontos ? '$***' : formatPeso(n);
+let filterEnvioOrden = null;
+
+// Lo que se debe: facturado (tiene monto) y sin facturar (estimado por la medida), más el total de cada orden
+function renderEnviosResumen(lista) {
+    const el = document.getElementById('envios-resumen');
+    const deuda = lista.filter(e => e.estado !== 'pagado');
+    const conMonto = deuda.filter(e => e.monto), sinMonto = deuda.filter(e => !e.monto);
+    const facturado = conMonto.reduce((t, e) => t + Number(e.monto), 0);
+    const estimado = sinMonto.reduce((t, e) => t + (envioCuenta(e).estimado || 0), 0);
+    const sinMedida = sinMonto.filter(e => envioCuenta(e).estimado == null).length;
+    const ordenes = {};
+    deuda.filter(e => e.orden_plotter).forEach(e => {
+        const o = ordenes[e.orden_plotter] ||= { total: 0, n: 0 };
+        o.total += Number(e.monto) || 0; o.n++;
+    });
+    const tarjeta = (titulo, valor, nota) => `<div class="card"><div class="card-label">${titulo}</div><div class="card-value" style="font-size:24px">${valor}</div><div class="text-gray" style="font-size:12px;margin-top:4px">${nota}</div></div>`;
+    const laminas = n => `${n} lámina${n === 1 ? '' : 's'}`;
+    el.innerHTML = !deuda.length ? '' : `
+        <div class="cards-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr));margin-bottom:14px">
+            ${tarjeta('Facturado sin pagar', plataEnvio(facturado), laminas(conMonto.length))}
+            ${tarjeta('Falta que facturen', '≈ ' + plataEnvio(estimado), laminas(sinMonto.length) + (sinMedida ? ` · ${sinMedida} sin medida o material` : ''))}
+            ${tarjeta('Total a pagar', '≈ ' + plataEnvio(facturado + estimado), 'sin IVA')}
+        </div>
+        ${Object.keys(ordenes).length ? `<div class="filters" style="align-items:center">
+            <span class="text-gray" style="font-size:13px">Por orden:</span>
+            ${Object.entries(ordenes).sort((a, b) => b[0].localeCompare(a[0], 'es', { numeric: true })).map(([n, o]) =>
+                `<button class="filter-btn${filterEnvioOrden === n ? ' active' : ''}" data-orden="${esc(n)}" onclick="setFilterEnvioOrden(this.dataset.orden)">#${esc(n)} · ${plataEnvio(o.total)} · ${laminas(o.n)}</button>`).join('')}
+        </div>` : ''}`;
+}
+function setFilterEnvioOrden(n) { filterEnvioOrden = filterEnvioOrden === n ? null : n; renderEnviosTable(); }
+
 function renderEnviosTable() {
     const el = document.getElementById('envios-table');
-    let base = filterEnvioEstado === 'todos'
-        ? allEnvios
-        : allEnvios.filter(e => e.estado === filterEnvioEstado);
-    if (filterEnvioPlotter !== 'todos') base = base.filter(e => e.plotter === filterEnvioPlotter);
+    const dePlotter = filterEnvioPlotter === 'todos' ? allEnvios : allEnvios.filter(e => e.plotter === filterEnvioPlotter);
+    if (filterEnvioOrden && !dePlotter.some(e => e.orden_plotter === filterEnvioOrden && e.estado !== 'pagado')) filterEnvioOrden = null;
+    renderEnviosResumen(dePlotter);
+    let base = filterEnvioEstado === 'todos' ? dePlotter : dePlotter.filter(e => e.estado === filterEnvioEstado);
+    if (filterEnvioOrden) base = base.filter(e => e.orden_plotter === filterEnvioOrden);
     const list = base.slice().sort((a, b) => {
         // agrupados por estado (Sin precio, Con precio, Retirado, Pagado) y adentro, lo más nuevo arriba
         const orden = Object.keys(ESTADOS_ENVIO), oa = orden.indexOf(a.estado), ob = orden.indexOf(b.estado);
@@ -7444,7 +7636,9 @@ function renderEnviosTable() {
                 <tr>
                     <th>Fecha</th>
                     <th>Plotter</th>
+                    <th>Lámina</th>
                     <th>Pedidos</th>
+                    <th>Orden</th>
                     <th>Estado</th>
                     <th>Monto</th>
                     <th></th>
@@ -7454,23 +7648,36 @@ function renderEnviosTable() {
                 ${list.map(e => {
                     const plt = PLOTTERS[e.plotter] || { label: e.plotter, badge: '' };
                     const ids = Array.isArray(e.pedidos_ids) ? e.pedidos_ids : [];
-                    const pedidosNames = ids.map(id => {
+                    const pedidosNames = [...new Set(ids.map(id => {
                         const p = allPedidos.find(x => x.id === id);
                         return p ? esc(p.cliente_nombre) : '';
-                    }).filter(Boolean).join(', ');
+                    }).filter(Boolean))].join(', ');
+                    const c = envioCuenta(e), dif = envioDiferencia(e);
+                    const medida = e.largo_cm ? `<b>${envioCm(e.ancho_cm || COLA_ANCHO_ROLLO)} × ${envioCm(e.largo_cm)}</b> · ${envioCant(c)}` : '';
+                    const lamina = e.archivo || e.material || medida
+                        ? `<div style="font-weight:700">${esc(e.archivo || matNombre(e.material || ''))}</div>
+                           ${medida ? `<div style="font-size:13px">${medida}</div>` : ''}
+                           ${e.archivo && e.material ? `<div class="text-gray" style="font-size:12px">${esc(matNombre(e.material))}</div>` : ''}`
+                        : '<span class="text-gray" style="font-size:12px">falta la medida</span>';
+                    const monto = e.monto
+                        ? plataEnvio(e.monto) + (dif > 0 ? `<div class="text-red" style="font-size:12px;color:#dc2626" title="Por la medida deberían ser ${plataEnvio(c.estimado)}">⚠ ${plataEnvio(dif)} de más</div>`
+                            : dif < 0 ? `<div class="text-gray" style="font-size:12px;font-weight:400" title="Por la medida deberían ser ${plataEnvio(c.estimado)}">${plataEnvio(-dif)} de menos</div>` : '')
+                        : c.estimado != null ? `<span class="text-gray" style="font-weight:400" title="Estimado por la medida: todavía no lo facturaron">≈ ${plataEnvio(c.estimado)}</span>` : '<span class="text-gray">—</span>';
                     return `
                     <tr onclick="editEnvio('${e.id}')" class="fila-estado" style="cursor:pointer;--c:${(ESTADOS_ENVIO[e.estado] || {}).color || 'transparent'}">
                         <td>${formatDate(e.fecha)}</td>
                         <td><span class="badge ${plt.badge}">${plt.label}</span></td>
-                        <td style="max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--gray-700)">${pedidosNames || '<span class="text-gray">—</span>'}</td>
+                        <td>${lamina}</td>
+                        <td style="max-width:220px;color:var(--gray-700)" title="${esc(e.observacion || '')}">${pedidosNames || (e.observacion ? `<span class="text-gray">${esc(e.observacion.slice(0, 70))}</span>` : '<span class="text-gray">—</span>')}</td>
+                        <td style="white-space:nowrap">${e.orden_plotter ? '#' + esc(e.orden_plotter) : '<span class="text-gray">—</span>'}</td>
                         <td onclick="event.stopPropagation()">
                             <select class="estado-select" onchange="cambiarEstadoEnvio('${e.id}', this.value, ${e.monto ?? 'null'})">
                                 ${Object.entries(ESTADOS_ENVIO).map(([k, v]) => `<option value="${k}" ${e.estado === k ? 'selected' : ''}>${v.label}</option>`).join('')}
                             </select>
                         </td>
-                        <td class="text-bold">${e.monto ? formatPeso(e.monto) : '<span class="text-gray">—</span>'}</td>
+                        <td class="text-bold">${monto}</td>
                         <td onclick="event.stopPropagation()">
-                            <button class="delete-row-btn" onclick="deleteRowEnvio('${e.id}')" title="Eliminar"><svg width="14" height="14" viewBox="0 0 14 14" fill="none"><line x1="1" y1="1" x2="13" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/><line x1="13" y1="1" x2="1" y2="13" stroke="#ef4444" stroke-width="2.5" stroke-linecap="round"/></svg></button>
+                            <button class="delete-row-btn" onclick="deleteRowEnvio('${e.id}')" title="Eliminar">${ICONO_X}</button>
                         </td>
                     </tr>`;
                 }).join('')}
@@ -7487,7 +7694,7 @@ function setFilterEnvio(val, btn) {
 
 function setFilterEnvioPlotter(val, btn) {
     filterEnvioPlotter = val;
-    document.querySelectorAll('#fenv-plt-todos,#fenv-plt-gutenberg,#fenv-plt-pampa').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('#fenv-plt-todos,#fenv-plt-gutenberg,#fenv-plt-pampa,#fenv-plt-dtf').forEach(b => b.classList.remove('active'));
     btn.classList.add('active');
     renderEnviosTable();
 }
@@ -8168,14 +8375,25 @@ function mandarGrupoPlotter(i) {
     if (!g) return;
     showView('nuevo-envio');
     document.getElementById('env-plotter').value = PLOTTERS[g.plotter] ? g.plotter : 'pampa';
-    document.getElementById('env-observacion').value = `${g.material} · ${g.aprox ? '~' : ''}${g.largo} cm`;
+    envioMaterialSet(g.material === 'Sin material' ? '' : g.material);
+    if (!g.aprox) document.getElementById('env-largo').value = g.largo;     // si es estimado queda vacío: va la medida real de la lámina
+    if (g.plotter === 'pampa') {
+        const [, m, d] = document.getElementById('env-fecha').value.split('-');
+        document.getElementById('env-archivo').value = `${(g.material.match(/^\d{5}/) || [''])[0]}-${d}${m}`;
+    }
+    envioEstimado();
     renderEnvioPedidosList([...new Set(g.pedidos.map(p => p.id))]);
 }
 
 
+function envioVerMas() {
+    renderEnvioPedidosList(Array.from(document.querySelectorAll('#env-pedidos-list input:checked')).map(c => c.value));
+}
 function renderEnvioPedidosList(selectedIds) {
     const container = document.getElementById('env-pedidos-list');
-    const activos = allPedidos.filter(p => p.estado === 'espera_plotter' || p.estado === 'plotter' || selectedIds.includes(p.id));
+    const desde = new Date(Date.now() - 60 * 864e5).toISOString().slice(0, 10), verMas = document.getElementById('env-ver-mas').checked;
+    const activos = allPedidos.filter(p => p.estado === 'espera_plotter' || p.estado === 'plotter' || selectedIds.includes(p.id)
+        || (verMas && (p.fecha_pedido || p.created_at.slice(0, 10)) >= desde));
     if (!activos.length) {
         container.innerHTML = '<span class="text-gray" style="font-size:13px">No hay pedidos esperando plotter ni en plotter</span>';
         return;
@@ -8192,6 +8410,28 @@ function renderEnvioPedidosList(selectedIds) {
 function toggleEnvioMonto() {
     const estado = document.getElementById('env-estado').value;
     document.getElementById('env-monto-group').style.display = estado === 'enviado' ? 'none' : 'flex';
+    envioEstimado();
+}
+
+function envioMaterialSet(material) { document.getElementById('env-material').innerHTML = opcionesMaterial(material || ''); }
+function envioDelForm() {
+    const v = id => document.getElementById(id).value.trim();
+    return {
+        archivo: v('env-archivo') || null,
+        material: v('env-material') || null,
+        ancho_cm: parseFloat(v('env-ancho')) || null,
+        largo_cm: parseFloat(v('env-largo')) || null,
+        orden_plotter: v('env-orden').replace(/^#/, '') || null,
+    };
+}
+// Debajo de la medida: m² que va a cobrar el plotter y cuánto da
+function envioEstimado() {
+    const e = envioDelForm(), c = envioCuenta(e);
+    if (document.getElementById('env-estado').value !== 'enviado') e.monto = parseFloat(document.getElementById('env-monto').value) || null;
+    const dif = envioDiferencia(e);
+    document.getElementById('env-estimado').innerHTML = !e.largo_cm ? 'Con el largo y el material sale el precio esperado.'
+        : `${envioCant(c)}${c.estimado != null ? ` · deberían cobrar <b>${formatPeso(c.estimado)}</b>` : ' · elegí el material para ver el precio'}`
+        + (dif > 0 ? `<div style="color:#dc2626;font-weight:700">⚠ Cobraron ${formatPeso(dif)} de más</div>` : dif < 0 ? `<div>Cobraron ${formatPeso(-dif)} de menos</div>` : '');
 }
 
 function resetEnvioForm() {
@@ -8204,6 +8444,10 @@ function resetEnvioForm() {
     document.getElementById('env-estado').value = 'enviado';
     document.getElementById('env-monto').value = '';
     document.getElementById('env-observacion').value = '';
+    ['env-archivo', 'env-largo', 'env-orden'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('env-ancho').value = COLA_ANCHO_ROLLO;
+    document.getElementById('env-ver-mas').checked = false;
+    envioMaterialSet('');
     toggleEnvioMonto();
     renderEnvioPedidosList([]);
 }
@@ -8219,6 +8463,11 @@ function editEnvio(id) {
     document.getElementById('env-estado').value      = e.estado || 'enviado';
     document.getElementById('env-monto').value       = e.monto || '';
     document.getElementById('env-observacion').value = e.observacion || '';
+    document.getElementById('env-archivo').value    = e.archivo || '';
+    document.getElementById('env-ancho').value      = e.ancho_cm ?? COLA_ANCHO_ROLLO;
+    document.getElementById('env-largo').value      = e.largo_cm ?? '';
+    document.getElementById('env-orden').value      = e.orden_plotter || '';
+    envioMaterialSet(e.material);
     document.getElementById('btn-delete-envio').style.display = 'inline-flex';
     toggleEnvioMonto();
     const ids = Array.isArray(e.pedidos_ids) ? e.pedidos_ids : [];
@@ -8260,6 +8509,7 @@ async function saveEnvio() {
         monto: estado === 'enviado' ? null : monto,
         observacion: observacion || null,
         pedidos_ids,
+        ...envioDelForm(),
     };
 
     const btnGuardar = document.getElementById('btn-guardar-envio');
