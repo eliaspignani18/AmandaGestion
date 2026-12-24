@@ -2099,7 +2099,7 @@
                     </div>
                     <div class="form-group">
                         <label>Material</label>
-                        <select id="env-material" onchange="envioEstimado()"></select>
+                        <select id="env-material" onchange="envioAnchoAuto(); envioEstimado()"></select>
                     </div>
                     <div class="form-group">
                         <label>Medida de la lámina (cm)</label>
@@ -3610,6 +3610,8 @@ function matNombre(material) { return esCasa(material) ? material.slice(CASA.len
 
 // Ancho del rollo en cm: el DTF por metro lineal viene de 58; el resto, de 1 m
 function anchoRollo(material) { return LISTA_DTF.some(f => f[1] === material) ? 58 : COLA_ANCHO_ROLLO; }
+// Ancho de la lámina en un envío: el vinilo holográfico de Pampa (20403) viene de 118 cm; el resto, como el rollo
+function anchoLamina(material) { return (material || '').startsWith('20403') ? 118 : anchoRollo(material); }
 // Metros de rollo que se pagan (en el de 1 m es lo mismo que m²): el largo si está cargado; si no, sale de las medidas (con cantidad)
 function materialM2(tr) {
     if (tr.largo > 0) return tr.largo / 100;
@@ -7762,32 +7764,35 @@ function promptMonto() {
     return promptValor({ titulo: 'Precio del plotter', subtitulo: '¿Cuánto cobró el plotter por esta lámina?', label: 'Monto ($)', tipo: 'number', placeholder: '0' });
 }
 
+// Gasto que corresponde a un envío pagado. Se usa desde la lista y desde el formulario.
+async function gastoDeEnvio(fecha, plotter, monto, pagadoPor) {
+    const { error } = await sb.from('gastos').insert({
+        fecha,
+        categoria: 'plotter',
+        monto: Number(monto),
+        observacion: (PLOTTERS[plotter] || { label: plotter }).label,
+        pagado_por: pagadoPor
+    });
+    if (error) alert('El envío quedó como Pagado, pero no se pudo anotar el gasto. Cargalo a mano en Gastos: ' + error.message);
+}
+
 async function cambiarEstadoEnvio(id, nuevoEstado, montoActual) {
-    let monto = montoActual;
-    let res;
+    const envio = allEnvios.find(x => x.id === id);
+    const cambios = { estado: nuevoEstado };
+    let monto = montoActual, pagadoPor = null;
     if ((nuevoEstado === 'con_precio' || nuevoEstado === 'pagado') && !monto) {
         monto = await promptMonto();
         if (!monto) { renderEnviosTable(); return; }
-        res = await sb.from('envios_plotter').update({ estado: nuevoEstado, monto }).eq('id', id);
-    } else {
-        res = await sb.from('envios_plotter').update({ estado: nuevoEstado }).eq('id', id);
+        cambios.monto = monto;
     }
-    if (res.error) { alert('No se pudo cambiar el estado: ' + res.error.message); await loadAll(); return; }
-    if (nuevoEstado === 'pagado') {
-        const envio = allEnvios.find(x => x.id === id);
-        if (envio && envio.estado !== 'pagado') {
-            const pagadoPor = await promptQuienPago();
-            if (!pagadoPor) { await loadAll(); return; }
-            const obs = (PLOTTERS[envio.plotter] || { label: envio.plotter }).label;
-            await sb.from('gastos').insert({
-                fecha: envio.fecha,
-                categoria: 'plotter',
-                monto: Number(monto) || Number(envio.monto),
-                observacion: obs,
-                pagado_por: pagadoPor
-            });
-        }
+    // Quién pagó se pregunta antes de guardar: si se cancela, el envío no queda pagado sin su gasto
+    if (nuevoEstado === 'pagado' && envio && envio.estado !== 'pagado') {
+        pagadoPor = await promptQuienPago();
+        if (!pagadoPor) { renderEnviosTable(); return; }
     }
+    const { error } = await sb.from('envios_plotter').update(cambios).eq('id', id);
+    if (error) { alert('No se pudo cambiar el estado: ' + error.message); await loadAll(); return; }
+    if (pagadoPor) await gastoDeEnvio(envio.fecha, envio.plotter, monto, pagadoPor);
     await loadAll();
 }
 
@@ -8376,6 +8381,7 @@ function mandarGrupoPlotter(i) {
     showView('nuevo-envio');
     document.getElementById('env-plotter').value = PLOTTERS[g.plotter] ? g.plotter : 'pampa';
     envioMaterialSet(g.material === 'Sin material' ? '' : g.material);
+    envioAnchoAuto();
     if (!g.aprox) document.getElementById('env-largo').value = g.largo;     // si es estimado queda vacío: va la medida real de la lámina
     if (g.plotter === 'pampa') {
         const [, m, d] = document.getElementById('env-fecha').value.split('-');
@@ -8413,6 +8419,14 @@ function toggleEnvioMonto() {
     envioEstimado();
 }
 
+// Al elegir el material se acomoda el ancho, salvo que ya lo hayan cambiado a mano
+let _envAnchoAuto = COLA_ANCHO_ROLLO;
+function envioAnchoAuto() {
+    const el = document.getElementById('env-ancho');
+    const nuevo = anchoLamina(document.getElementById('env-material').value);
+    if (!el.value || Number(el.value) === _envAnchoAuto) el.value = nuevo;
+    _envAnchoAuto = nuevo;
+}
 function envioMaterialSet(material) { document.getElementById('env-material').innerHTML = opcionesMaterial(material || ''); }
 function envioDelForm() {
     const v = id => document.getElementById(id).value.trim();
@@ -8439,13 +8453,13 @@ function resetEnvioForm() {
     document.getElementById('envio-form-title').textContent = 'Nuevo envío al plotter';
     document.getElementById('btn-delete-envio').style.display = 'none';
     document.getElementById('envio-form-error').style.display = 'none';
-    document.getElementById('env-fecha').value = new Date().toISOString().slice(0, 10);
+    document.getElementById('env-fecha').value = new Date().toLocaleDateString('en-CA');     // fecha local: con toISOString, después de las 21 h daba mañana
     document.getElementById('env-plotter').value = 'gutenberg';
     document.getElementById('env-estado').value = 'enviado';
     document.getElementById('env-monto').value = '';
     document.getElementById('env-observacion').value = '';
     ['env-archivo', 'env-largo', 'env-orden'].forEach(id => document.getElementById(id).value = '');
-    document.getElementById('env-ancho').value = COLA_ANCHO_ROLLO;
+    document.getElementById('env-ancho').value = _envAnchoAuto = COLA_ANCHO_ROLLO;
     document.getElementById('env-ver-mas').checked = false;
     envioMaterialSet('');
     toggleEnvioMonto();
@@ -8464,7 +8478,8 @@ function editEnvio(id) {
     document.getElementById('env-monto').value       = e.monto || '';
     document.getElementById('env-observacion').value = e.observacion || '';
     document.getElementById('env-archivo').value    = e.archivo || '';
-    document.getElementById('env-ancho').value      = e.ancho_cm ?? COLA_ANCHO_ROLLO;
+    document.getElementById('env-ancho').value      = e.ancho_cm ?? anchoLamina(e.material);
+    _envAnchoAuto = anchoLamina(e.material);
     document.getElementById('env-largo').value      = e.largo_cm ?? '';
     document.getElementById('env-orden').value      = e.orden_plotter || '';
     envioMaterialSet(e.material);
@@ -8512,6 +8527,13 @@ async function saveEnvio() {
         ...envioDelForm(),
     };
 
+    // Si recién pasa a Pagado, se anota el gasto (igual que desde la lista). Si se cancela, no se guarda nada
+    let pagadoPor = null;
+    if (estado === 'pagado' && allEnvios.find(x => x.id === id)?.estado !== 'pagado') {
+        pagadoPor = await promptQuienPago();
+        if (!pagadoPor) return;
+    }
+
     const btnGuardar = document.getElementById('btn-guardar-envio');
     btnGuardar.disabled = true;
     btnGuardar.textContent = 'Guardando...';
@@ -8528,6 +8550,8 @@ async function saveEnvio() {
         errEl.style.display = 'block';
         return;
     }
+
+    if (pagadoPor) await gastoDeEnvio(fecha, plotter, monto, pagadoPor);
 
     // Los pedidos del envío que estaban "Esperando plotter" pasan solos a "Plotter"
     // Si tienen varios trabajos, se marca como mandado lo de este plotter y el pedido pasa recién cuando no falta mandar nada a otro
