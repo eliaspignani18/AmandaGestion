@@ -1391,6 +1391,22 @@
 </div>
 
 <!-- MODAL: CIERRE DEL PEDIDO (al pasar a Entregado) -->
+<div class="modal-overlay" id="modal-metas">
+    <div class="modal" style="max-width:460px" role="dialog" aria-modal="true" aria-labelledby="modal-metas-titulo">
+        <div class="modal-header">
+            <h3 id="modal-metas-titulo">Metas por mes</h3>
+            <button class="close-btn" onclick="cerrarMetas()" aria-label="Cerrar">×</button>
+        </div>
+        <p style="font-size:14px;color:var(--gray-500);margin-bottom:16px">Ganancia neta (cobrado menos gastos) que querés que te quede cada mes.</p>
+        <div id="metas-lista" class="form-group" style="display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;align-items:center;max-height:50vh;overflow-y:auto;margin-bottom:20px"></div>
+        <p id="metas-error" class="error-msg" style="display:none"></p>
+        <div style="display:flex;gap:10px">
+            <button class="btn btn-primary" id="metas-guardar" onclick="guardarMetas()">Guardar</button>
+            <button class="btn btn-ghost" onclick="cerrarMetas()">Cancelar</button>
+        </div>
+    </div>
+</div>
+
 <div class="modal-overlay" id="modal-cierre">
     <div class="modal" style="max-width:460px">
         <div class="modal-header">
@@ -1655,7 +1671,7 @@
                 </div>
                 <div class="card">
                     <div class="card-label" style="display:flex;justify-content:space-between;align-items:center">Meta del mes (ganancia neta)
-                        <button onclick="editarMetaMensual()" style="border:none;background:none;color:var(--gray-500);font-size:12px;cursor:pointer;text-decoration:underline;font-family:inherit">editar</button></div>
+                        <button onclick="editarMetas()" style="border:none;background:none;color:var(--gray-500);font-size:12px;cursor:pointer;text-decoration:underline;font-family:inherit">editar</button></div>
                     <div class="card-value" id="est-meta">—</div>
                     <div style="height:8px;border-radius:4px;background:var(--gray-200);margin:8px 0 6px;overflow:hidden;position:relative">
                         <div id="est-meta-barra" style="height:100%;width:0;background:var(--yellow-dark);border-radius:4px"></div>
@@ -3553,18 +3569,50 @@ function filtrarPorPeriodo(items, dateField) {
 
 // ─── Estadísticas: clientes, cobros, costos y meta ───
 
-// Meta de venta del mes: columna tarifa_config.meta_mensual; si no existe, queda guardada en este navegador.
-let metaMensual = localStorage.getItem('amg_meta_mensual') ? Number(localStorage.getItem('amg_meta_mensual')) : null;
+// Meta de ganancia neta de cada mes: columna tarifa_config.metas_mensuales, { "2026-12": 328000, ... }.
+// Si un mes no tiene meta, vale la última anterior; si no hay ninguna, la vieja meta única (meta_mensual).
+let metasMensuales = {};
+let metaMensual = null;
 
-async function editarMetaMensual() {
-    const v = await promptValor({ titulo: 'Meta del mes', subtitulo: '¿Cuánta ganancia neta (cobrado menos gastos) querés que te quede por mes?', label: 'Monto ($)',
-                                  tipo: 'number', placeholder: 'ej: 600000', valor: metaMensual || '' });
-    if (v === null) return;
-    metaMensual = Math.round(v);
-    localStorage.setItem('amg_meta_mensual', metaMensual || '');
+const claveMes = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+function metaDeMes(clave) {
+    const previa = Object.keys(metasMensuales).filter(k => k <= clave && metasMensuales[k] > 0).sort().pop();
+    return previa ? Number(metasMensuales[previa]) : metaMensual;
+}
+
+// Lista desde el mes en curso hasta el último mes cargado (como mínimo, un año)
+function editarMetas() {
+    const now = new Date(), ultima = Object.keys(metasMensuales).sort().pop() || '';
+    const filas = [];
+    for (let i = 0; i < 12 || claveMes(new Date(now.getFullYear(), now.getMonth() + i, 1)) <= ultima; i++) {
+        const d = new Date(now.getFullYear(), now.getMonth() + i, 1), k = claveMes(d);
+        filas.push(`<label for="meta-${k}" style="margin:0;font-weight:${i ? 400 : 700}">${MESES_LARGOS[d.getMonth()]} ${d.getFullYear()}</label>
+            <input type="number" id="meta-${k}" data-mes="${k}" min="0" step="1000" value="${Number(metasMensuales[k]) || ''}" placeholder="igual al anterior" style="width:100%;min-width:0">`);
+    }
+    document.getElementById('metas-lista').innerHTML = filas.join('');
+    document.getElementById('metas-error').style.display = 'none';
+    document.getElementById('modal-metas').classList.add('open');
+}
+function cerrarMetas() { document.getElementById('modal-metas').classList.remove('open'); }
+async function guardarMetas() {
+    const nuevas = { ...metasMensuales };   // los meses ya pasados quedan como están
+    document.querySelectorAll('#metas-lista input').forEach(i => {
+        const n = Math.round(parseFloat(i.value));
+        if (n > 0) nuevas[i.dataset.mes] = n; else delete nuevas[i.dataset.mes];
+    });
+    const btn = document.getElementById('metas-guardar');
+    btn.disabled = true;
+    const { error } = await sb.from('tarifa_config').update({ metas_mensuales: nuevas }).eq('id', 1);
+    btn.disabled = false;
+    if (error) {
+        const el = document.getElementById('metas-error');
+        el.textContent = 'No se pudieron guardar las metas: ' + error.message; el.style.display = 'block';
+        return;
+    }
+    metasMensuales = nuevas;
+    cerrarMetas();
     renderEstadisticas();
-    const { error } = await sb.from('tarifa_config').update({ meta_mensual: metaMensual }).eq('id', 1);
-    if (error) console.warn('meta_mensual no se guardó en Supabase (¿falta la columna?), queda en este navegador', error.message);
+    renderDashboardMeta();
 }
 
 // Cliente de un pedido: por id si está vinculado, si no por nombre.
@@ -3762,7 +3810,7 @@ function renderExtrasEstadisticas(pedidos) {
         metaEl.className = 'card-value' + (m.vaBien ? ' green' : ' orange');
         barra.style.width = m.ancho + '%';
         ritmo.style.display = ''; ritmo.style.left = m.ritmo + '%';
-        document.getElementById('est-meta-sub').innerHTML = `Te quedan ${plata(m.neto)} de ${plata(metaMensual)} · ${m.estado}`
+        document.getElementById('est-meta-sub').innerHTML = `Te quedan ${plata(m.neto)} de ${plata(m.meta)} · ${m.estado}`
             + `<br>Vendido ${plata(m.vendido)}${m.faltaCobrar > 0 ? ` · falta cobrar ${plata(m.faltaCobrar)}` : ''}`;
     } else {
         metaEl.textContent = '—'; metaEl.className = 'card-value'; barra.style.width = '0'; ritmo.style.display = 'none';
@@ -3773,8 +3821,8 @@ function renderExtrasEstadisticas(pedidos) {
 // Meta del mes en curso sobre la ganancia neta (cobrado − gastos del mes, igual que la tarjeta "Ganancia neta").
 // La usan Estadísticas y el Dashboard. null si no hay meta.
 function metaDelMes() {
-    if (!metaMensual) return null;
-    const now = new Date();
+    const now = new Date(), meta = metaDeMes(claveMes(now));
+    if (!meta) return null;
     const delMesActual = d => d.getFullYear() === now.getFullYear() && d.getMonth() === now.getMonth();
     const pedMes = allPedidos.filter(p => delMesActual(new Date(p.created_at)));
     const vendido = pedMes.reduce((s, p) => s + (p.precio_cliente || 0), 0);
@@ -3782,14 +3830,14 @@ function metaDelMes() {
     const gastos = allGastos.filter(g => delMesActual(fechaLocal(g.fecha))).reduce((s, g) => s + (g.monto || 0), 0);
     const neto = cobrado - gastos;
     const diasMes = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const esperado = metaMensual * now.getDate() / diasMes;
-    const pct = Math.round(neto / metaMensual * 100);
+    const esperado = meta * now.getDate() / diasMes;
+    const pct = Math.round(neto / meta * 100);
     const dif = neto - esperado;
     const plata = n => formatPeso(n);
     return {
-        neto, vendido, cobrado, faltaCobrar: vendido - cobrado, pct, vaBien: neto >= esperado,
-        ancho: Math.min(Math.max(pct, 0), 100), ritmo: Math.min(esperado / metaMensual * 100, 100),
-        estado: neto >= metaMensual ? '¡meta cumplida!' : dif >= 0 ? `vas ${plata(Math.round(dif))} adelantado` : `vas ${plata(Math.round(-dif))} atrasado para hoy`,
+        meta, neto, vendido, cobrado, faltaCobrar: vendido - cobrado, pct, vaBien: neto >= esperado,
+        ancho: Math.min(Math.max(pct, 0), 100), ritmo: Math.min(esperado / meta * 100, 100),
+        estado: neto >= meta ? '¡meta cumplida!' : dif >= 0 ? `vas ${plata(Math.round(dif))} adelantado` : `vas ${plata(Math.round(-dif))} atrasado para hoy`,
     };
 }
 
@@ -3803,7 +3851,7 @@ function renderDashboardMeta() {
     el.innerHTML = `<div class="card" style="margin-bottom:20px;cursor:pointer" onclick="showView('estadisticas')" title="Ver Estadísticas">
         <div style="display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap">
             <div class="card-label" style="margin:0">Meta del mes (ganancia neta)</div>
-            <div style="font-size:13px;color:var(--gray-500)">Te quedan <b>${P(m.neto)}</b> de ${P(metaMensual)} · <span style="color:${m.vaBien ? '#16a34a' : '#ea580c'};font-weight:600">${oculto ? (m.vaBien ? 'vas bien' : 'vas atrasado') : m.estado}</span></div>
+            <div style="font-size:13px;color:var(--gray-500)">Te quedan <b>${P(m.neto)}</b> de ${P(m.meta)} · <span style="color:${m.vaBien ? '#16a34a' : '#ea580c'};font-weight:600">${oculto ? (m.vaBien ? 'vas bien' : 'vas atrasado') : m.estado}</span></div>
         </div>
         <div style="position:relative;height:8px;background:var(--gray-100);border-radius:4px;margin-top:10px">
             <div style="height:100%;width:${m.ancho}%;background:${m.vaBien ? '#16a34a' : 'var(--yellow-dark)'};border-radius:4px"></div>
@@ -6819,6 +6867,9 @@ async function loadTarifaConfig() {
     const { data } = await sb.from('tarifa_config').select('*').eq('id', 1).single();
     if (data) tarifaConfig = { valor_hora: data.valor_hora, margen: data.margen, materiales: data.materiales || {}, tiempos_mo: data.tiempos_mo || {} };
     if (data && data.meta_mensual != null) metaMensual = Number(data.meta_mensual);
+    if (data && data.metas_mensuales) metasMensuales = data.metas_mensuales;
+    renderDashboardMeta();
+    if (document.getElementById('view-estadisticas').classList.contains('active')) renderEstadisticas();
     refrescarAvisosCosto();
     const valorHora = tarifaConfig.valor_hora || 0;
     if (valorHora > 0) {

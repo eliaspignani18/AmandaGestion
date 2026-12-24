@@ -45,8 +45,9 @@ producción, costos y cobros. Desplegado en `gestion.amandagraficos.store`.
 - `envios_plotter` — registro de envíos al plotter. **Un envío = una lámina** (`archivo`, `material`, `ancho_cm`, `largo_cm`,
   `orden_plotter`). `envioCuenta` calcula m² (Pampa redondea a 0,1) y precio esperado; `envioDiferencia` avisa si cobran de más.
 - `tarifa_config` — config única (id = 1): `valor_hora`, `margen` (margen objetivo en %),
-  `materiales` (objeto con precio por m² según tipo de material), `meta_mensual` (meta de ganancia neta
-  del mes = cobrado − gastos, se ve en Estadísticas; si falta, el front la guarda en localStorage).
+  `materiales` (objeto con precio por m² según tipo de material), `metas_mensuales`
+  (jsonb, meta de ganancia neta de cada mes = cobrado − gastos: `{"2026-12": 328000, ...}`; leer con `metaDeMes(clave)`:
+  si el mes no tiene, vale la última anterior) y `meta_mensual` (la vieja meta única, solo de respaldo).
 
 ---
 
