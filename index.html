@@ -3658,8 +3658,8 @@ function matNombre(material) { return esCasa(material) ? material.slice(CASA.len
 
 // Ancho del rollo en cm: el DTF por metro lineal viene de 58; el resto, de 1 m
 function anchoRollo(material) { return LISTA_DTF.some(f => f[1] === material) ? 58 : COLA_ANCHO_ROLLO; }
-// Ancho de la lámina en un envío: el vinilo holográfico de Pampa (20403) viene de 118 cm; el resto, como el rollo
-function anchoLamina(material) { return (material || '').startsWith('20403') ? 118 : anchoRollo(material); }
+// Ancho de la lámina en un envío: el vinilo holográfico de Pampa (204xx y 205xx) viene de 118 cm; el resto, como el rollo
+function anchoLamina(material) { return /^20[45]\d\d /.test(material || '') ? 118 : anchoRollo(material); }
 // Metros de rollo que se pagan (en el de 1 m es lo mismo que m²): el largo si está cargado; si no, sale de las medidas (con cantidad)
 function materialM2(tr) {
     if (tr.largo > 0) return tr.largo / 100;
@@ -6034,7 +6034,7 @@ const ST_BOLSA = { "Mini (3×3 cm)": 263, "4×4 cm": 263, "Chico (5×5 cm)": 263
 // cuántas veces el costo se está cobrando. Es una estimación: no sabe cómo se arma la lámina real.
 const ST_COSTO_MATERIAL = {
     blanco:      { nombre: '20103 · Vinilo UV + Corte Prof',              def: 25400 },
-    holografico: { nombre: '20403 · Especial + Blanco/Laca + Corte Prof', def: 37000 },
+    holografico: { nombre: '20503 · Especial + Blanco/Laca + Corte Prof', def: 37000 },
     laca:        { nombre: '20209 · Vinilo UV + Blanco/Laca + Corte Prof', def: 33500 },
 };
 const DTF_STICKER_MATERIAL = { nombre: 'DTF UV · Once Again 58 cm', def: 18000 };   // por metro lineal
@@ -6290,7 +6290,7 @@ const ST_PRICE_TABLE = {
 };
 
 // Vinilo holográfico y con laca: mismos tamaños y cantidades, precio escalado por el costo del m².
-// Blanco = Pampa 20103 (UV + corte prof) $25.400/m². Holográfico = Pampa 20403 (tornasolado + blanco/laca + corte prof) $37.000/m².
+// Blanco = Pampa 20103 (UV + corte prof) $25.400/m². Holográfico = Pampa 20503 (tornasolado + blanco/laca + corte prof) $37.000/m².
 // Con laca sectorizada = Pampa 20209 (UV + blanco/laca + corte prof) $33.500/m².
 // Si cambia algún costo, actualizar estos valores: las tablas de holográfico y laca se recalculan solas.
 const ST_COSTO_M2 = { blanco: 25400, holografico: 37000, laca: 33500 };
@@ -7613,7 +7613,7 @@ function esc(str) {
 // ─── ENVÍOS AL PLOTTER ───────────────────────────────────────────────────────
 
 // Cada envío es UNA lámina, para poder compararla con un renglón de la orden del plotter.
-// Pampa cobra por m² redondeado a 0,1 (55 cm → 0,50 · 71,9 cm → 0,70). El DTF va por metro lineal, sin redondear.
+// Pampa cobra por m² redondeado para arriba a 0,05, como el portal nuevo (87 cm → 0,90 · 34,9 cm → 0,35). El DTF va por metro lineal, sin redondear.
 function envioCuenta(e) {
     const largo = Number(e.largo_cm) || 0, precio = tarifaConfig.materiales?.[e.material] || 0;
     if (!largo) return { cant: 0, unidad: 'm²', estimado: null, precio };
@@ -7621,15 +7621,15 @@ function envioCuenta(e) {
         return { cant: largo / 100, unidad: 'm', estimado: precio ? Math.round(largo / 100 * precio) : null, precio };
     }
     const m2 = (Number(e.ancho_cm) || COLA_ANCHO_ROLLO) * largo / 10000;
-    const cant = Math.max(Math.ceil(Math.round(m2 * 10000) / 1000 - 0.5) / 10, 0.1);
+    const cant = Math.max(Math.ceil(Math.round(m2 * 10000) / 500) / 20, 0.05);
     return { cant, unidad: 'm²', estimado: precio ? Math.round(cant * precio) : null, precio };
 }
-// Lo cobrado contra lo esperado. Hasta 0,1 m² de diferencia es redondeo: no avisa.
+// Lo cobrado contra lo esperado. Hasta 0,05 m² de diferencia es redondeo: no avisa.
 function envioDiferencia(e) {
     const c = envioCuenta(e);
     if (!e.monto || c.estimado == null) return null;
     const dif = Number(e.monto) - c.estimado;
-    return Math.abs(dif) <= c.precio * 0.1 + 1 ? 0 : dif;
+    return Math.abs(dif) <= c.precio * 0.05 + 1 ? 0 : dif;
 }
 const envioCm = n => Number(n).toLocaleString('es-AR', { maximumFractionDigits: 1 });
 const envioCant = c => c.cant.toLocaleString('es-AR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + c.unidad;
@@ -7857,7 +7857,7 @@ async function deleteRowEnvio(id) {
 // Para Pampa el nombre empieza con el código ("20103 · Vinilo UV + Corte Prof") y el precio es por m².
 // Para DTF el precio es por metro lineal (en la cola da igual: se multiplica por los metros de largo).
 const LISTA_PAMPA = [
-    // [sección, código, producto, $/m² sin IVA] — Lista de precios noviembre 2026
+    // [sección, código, producto, $/m² sin IVA] — Lista del portal de Pampa, actualizada al 11/11/2026
     ['Ecosolvente', '11000', 'Vinilo / Lona Front 13 oz', 13900],
     ['Ecosolvente', '11001', 'Vinilo + Troquel', 19400],
     ['Ecosolvente', '10700', 'Microperforado', 18900],
@@ -7868,15 +7868,19 @@ const LISTA_PAMPA = [
     ['UV', '20104', 'Vinilo UV + Corte Mixto', 27900],
     ['UV', '25200', 'Esmerilado UV', 22200],
     ['UV', '20700', 'Microperforado UV', 21200],
-    ['UV', '20101', 'Lona Backlight UV', 18500],
+    ['UV', '20900', 'Lona Backlight UV', 18500],
     ['UV con blanco / laca', '20207', 'Vinilo UV + Blanco/Laca', 26400],
     ['UV con blanco / laca', '20208', 'Vinilo UV + Blanco/Laca + Troquel', 30800],
     ['UV con blanco / laca', '20209', 'Vinilo UV + Blanco/Laca + Corte Prof', 33500],
     ['UV con blanco / laca', '20204', 'Vinilo UV + Blanco/Laca + Corte Mixto', 36100],
     ['Especiales (holo, dorado, glitter, reflectivo)', '20401', 'Vinilo especial', 29800],
-    ['Especiales (holo, dorado, glitter, reflectivo)', '20402', 'Especial + Blanco/Laca + Troquel', 34300],
-    ['Especiales (holo, dorado, glitter, reflectivo)', '20403', 'Especial + Blanco/Laca + Corte Prof', 37000],
-    ['Especiales (holo, dorado, glitter, reflectivo)', '20204', 'Especial + Blanco/Laca + Corte Mixto', 39600],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20405', 'Especial + Blanco/Laca', 32000],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20402', 'Especial + Troquel', 33300],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20403', 'Especial + Corte Prof', 36000],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20404', 'Especial + Corte Mixto', 38600],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20502', 'Especial + Blanco/Laca + Troquel', 34300],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20503', 'Especial + Blanco/Laca + Corte Prof', 37000],
+    ['Especiales (holo, dorado, glitter, reflectivo)', '20504', 'Especial + Blanco/Laca + Corte Mixto', 39600],
 ];
 // El primero es la cotización vieja de Once Again (25/11, 28 cm de ancho), que ya quedó reemplazada por las de 58 cm.
 // Queda para no dejar sin material a los pedidos que ya lo usan.

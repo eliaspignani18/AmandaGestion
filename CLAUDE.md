@@ -43,7 +43,7 @@ producción, costos y cobros. Desplegado en `gestion.amandagraficos.store`.
   que_se_mando, fecha_envio, estado 'enviada'|'respondio'|'compro'|'no', cliente_id, notas). Vista "Muestras
   a medida" dentro de Clientes; se carga aparte (`loadMuestras`), no en `loadAll`.
 - `envios_plotter` — registro de envíos al plotter. **Un envío = una lámina** (`archivo`, `material`, `ancho_cm`, `largo_cm`,
-  `orden_plotter`). `envioCuenta` calcula m² (Pampa redondea a 0,1) y precio esperado; `envioDiferencia` avisa si cobran de más.
+  `orden_plotter`). `envioCuenta` calcula m² (Pampa redondea para arriba a 0,05) y precio esperado; `envioDiferencia` avisa si cobran de más.
 - `tarifa_config` — config única (id = 1): `valor_hora`, `margen` (margen objetivo en %),
   `materiales` (objeto con precio por m² según tipo de material), `metas_mensuales`
   (jsonb, meta de ganancia neta de cada mes = cobrado − gastos: `{"2026-12": 328000, ...}`; leer con `metaDeMes(clave)`:
