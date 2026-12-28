@@ -7708,8 +7708,7 @@ function renderEnviosTable() {
                     const c = envioCuenta(e), dif = envioDiferencia(e);
                     const medida = e.largo_cm ? `<b>${envioCm(e.ancho_cm || COLA_ANCHO_ROLLO)} × ${envioCm(e.largo_cm)}</b> · ${envioCant(c)}` : '';
                     const lamina = e.archivo || e.material || medida
-                        ? `<div style="font-weight:700">${esc(e.archivo || matNombre(e.material || ''))}</div>
-                           ${medida ? `<div style="font-size:13px">${medida}</div>` : ''}
+                        ? `<div style="white-space:nowrap"><b>${esc(e.archivo || matNombre(e.material || ''))}</b>${medida ? `<span style="font-size:13px"> · ${medida}</span>` : ''}</div>
                            ${e.archivo && e.material ? `<div class="text-gray" style="font-size:12px">${esc(matNombre(e.material))}</div>` : ''}`
                         : '<span class="text-gray" style="font-size:12px">falta la medida</span>';
                     const monto = e.monto
