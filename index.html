@@ -1079,6 +1079,28 @@
         html[data-theme="dark"] .st-price-off      { background: rgba(34,197,94,.2); color: #86efac; }
         html[data-theme="dark"] .badge-sofi        { background: rgba(236,72,153,.2); color: #f9a8d4; }
         html[data-theme="dark"] .tarea-vence.vencida { background: rgba(239,68,68,.2); color: #fca5a5; }
+        /* Qué hago ahora (al lado del Calendario; en pantallas angostas va arriba) */
+        .cal-lado { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:20px; align-items:start; }
+        .cal-lado > div { min-width:0; }
+        @media (max-width:1200px) { .cal-lado { grid-template-columns:minmax(0,1fr); } #prioridades { order:-1; } }
+        .prio-tit { font-size:15px; font-weight:700; margin-bottom:10px; display:flex; align-items:center; gap:7px; }
+        .prio-fila { display:flex; align-items:center; gap:8px; padding:8px 9px; margin-bottom:6px; background:var(--white); border:2px solid var(--line); border-left:7px solid var(--pc); border-radius:8px; box-shadow:2px 2px 0 var(--line); cursor:pointer; }
+        .prio-fila.espera .prio-paso, .prio-fila.espera .prio-num { opacity:.6; }
+        .prio-num { font-size:17px; font-weight:700; min-width:20px; text-align:center; }
+        .prio-que { flex:1; min-width:0; }
+        .prio-paso { font-size:13px; font-weight:700; }
+        .prio-det { font-size:12px; color:var(--gray-600); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+        .prio-chips { display:flex; flex-wrap:wrap; gap:5px; margin-top:4px; }
+        .prio-chip { font-size:11px; font-weight:700; padding:1px 7px; border:1px solid; border-radius:10px; }
+        .prio-fecha { text-align:right; min-width:66px; }
+        .prio-sinfecha { font-size:11px; color:var(--gray-500); text-decoration:underline dotted; }
+        .prio-btn { background:none; border:1px solid var(--gray-300); border-radius:8px; width:32px; height:32px; cursor:pointer; color:var(--black); font-size:14px; opacity:.55; flex:none; }
+        .prio-btn:hover, .prio-btn.on { opacity:1; }
+        .prio-btn.on { background:var(--yellow); border-color:var(--line); }
+        .prio-listos { margin-top:12px; font-size:13px; }
+        .prio-listos summary { cursor:pointer; padding:6px 0; }
+        .prio-listo { display:flex; gap:12px; align-items:center; padding:7px 4px; border-top:1px dashed var(--gray-300); cursor:pointer; }
+        .prio-listo-txt { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     </style>
     <!-- MARCA (22/12/2026): estilo "esencia Amanda" de la web, encima de todo lo anterior.
          Para volver al estilo viejo alcanza con borrar este bloque y el link de Space Mono. -->
@@ -1746,8 +1768,13 @@
             </div>
             <div class="cal-leyenda" id="cal-leyenda"></div>
             <div class="cal-aviso" id="cal-aviso" style="display:none"></div>
+            <div class="cal-lado">
+            <div>
             <div class="cal-grid" id="cal-grid"></div>
             <p class="text-gray" style="font-size:12px;margin-top:8px">Cada pedido aparece el día en que cambió de estado por última vez. Arrastralo (o tocalo) para cambiarle la fecha. Borde rojo: sin movimiento. Punteado: fecha de entrega.</p>
+            </div>
+            <div id="prioridades"></div>
+            </div>
         </div>
 
         <!-- PEDIDOS -->
@@ -3498,6 +3525,117 @@ function renderDashboard() {
             lucide.createIcons({ nodes: [dashTareas] });
         }
     }
+}
+
+// ─── QUÉ HAGO AHORA ───────────────────────────────────────────────────────────
+// Lista única al lado del Calendario, para Eli y Sofi: pedidos por hacer + tareas sueltas, en orden de prioridad:
+//  1) lo fijado con la chinche  2) lo que tiene fecha, de la más vieja a la más lejana  3) lo que no tiene fecha.
+//  A igual fecha (o sin fecha) va primero lo señado y después lo que lleva más días sin moverse.
+// Si hay que mandarlo al plotter, cuenta la fecha límite para mandar (colaMandarAntes), no la de entrega.
+// Lo que ya está listo va aparte, en "Listos para entregar o cobrar".
+const PRIO_MAX = 8;
+let prioVerTodo = false, prioListosAbierto = false;
+
+// Trabajos que todavía faltan. En un pedido "Listo" solo cuentan si las marcas se usaron (alguno está listo):
+// si no se marcó ninguno, vale el estado del pedido.
+function prioFaltan(p) {
+    const ts = trabajosDe(p), faltan = ts.filter(tr => !tr.listo && !tr.entregado);
+    return p.estado === 'listo' && faltan.length === ts.length ? [] : faltan;
+}
+// Qué hay que hacer con el pedido: { txt, espera: depende de otro, mandar: fecha límite para mandarlo al plotter }
+function prioPaso(p) {
+    const ts = trabajosDe(p), faltan = prioFaltan(p);
+    const pasos = {}; let espera = true, mandar = null;
+    (faltan.length ? faltan : ts).forEach(tr => {
+        const k = colaPlotterKey(tr.plotter, tr.material), donde = PLOTTERS[k]?.label || 'el plotter', casa = k === 'propio';
+        // En un pedido listo o en preparación al que le falta un trabajo, el paso sale de la marca de ese trabajo
+        const est = p.estado === 'listo' ? (tr.enviado ? 'plotter' : 'espera_plotter') : p.estado;
+        let txt, esp = false;
+        if (est === 'recibido')            txt = 'Empezarlo';
+        else if (est === 'diseno')         txt = 'Terminar el diseño';
+        else if (est === 'espera_plotter' && !tr.enviado) {
+            txt = casa ? 'Imprimir en casa' : `Mandar a ${donde}`;
+            if (!casa) mandar = colaMandarAntes(p.fecha_entrega);
+        }
+        else if (est === 'plotter' || est === 'espera_plotter') { txt = casa ? 'Imprimir en casa' : `Está en ${donde}`; esp = !casa; }
+        else if (est === 'retirar')        txt = `Retirar de ${donde}`;
+        else if (est === 'cortar')         txt = 'Cortar';
+        else                               txt = 'Preparar';
+        if (!esp) espera = false;
+        const que = ts.length > 1 ? (tr.medidas || []).map(m => m.d).filter(Boolean).join(', ') || tr.tipo : '';
+        (pasos[txt] ||= []).push(que);
+    });
+    const txt = Object.entries(pasos).map(([t, q]) => t + (q.some(Boolean) ? ': ' + q.filter(Boolean).join(' + ') : '')).join(' · ');
+    return { txt, espera, mandar };
+}
+function prioItems() {
+    const pedidos = allPedidos.filter(p => p.estado !== 'entregado' && (p.estado !== 'listo' || prioFaltan(p).length)).map(p => {
+        const paso = prioPaso(p);
+        return { p, paso, fijado: !!p.fijado, fecha: paso.mandar || p.fecha_entrega || null, sena: p.sena > 0 || !!p.cobrado, quieto: diasQuieto(p) || 0 };
+    });
+    const tareas = allTareas.filter(t => !t.completada).map(t => ({ t, fijado: false, fecha: t.fecha_limite || null, sena: false, quieto: 0 }));
+    return [...pedidos, ...tareas].sort((a, b) => (b.fijado - a.fijado)
+        || (a.fecha || '9999').localeCompare(b.fecha || '9999') || (b.sena - a.sena) || (b.quieto - a.quieto));
+}
+function renderPrioridades() {
+    const el = document.getElementById('prioridades');
+    if (!el) return;
+    const items = prioItems(), ver = prioVerTodo ? items : items.slice(0, PRIO_MAX);
+    const listos = allPedidos.filter(p => p.estado === 'listo' && !prioFaltan(p).length)
+        .sort((a, b) => (a.fecha_entrega || '9999').localeCompare(b.fecha_entrega || '9999') || debeDe(b) - debeDe(a));
+    const debe = listos.reduce((s, p) => s + debeDe(p), 0);
+    const plata = n => hideMontos ? '$***' : formatPeso(n);
+    const conChinche = allPedidos.some(p => 'fijado' in p);     // sin la columna en Supabase, la chinche no aparece
+    const cuando = f => f ? badgeEntrega({ fecha_entrega: f }) : '<span class="text-gray" style="font-size:12px">Sin fecha</span>';
+
+    const fila = (it, i) => {
+        const { p, t, paso } = it;
+        const dias = it.fecha ? diasParaEntrega(it.fecha) : null;
+        const color = dias === null ? 'var(--gray-300)' : dias < 0 ? '#ef4444' : dias <= 2 ? '#f97316' : '#22c55e';
+        const chip = (txt, c) => `<span class="prio-chip" style="color:${c};border-color:${c}">${txt}</span>`;
+        const chips = t ? chip('Tarea', 'var(--gray-500)') + (t.asignada_a ? chip(esc(t.asignada_a), 'var(--gray-500)') : '')
+            : (it.sena ? chip(p.cobrado ? 'Pagado' : 'Señado', '#22c55e') : '')
+            + (paso.mandar ? chip('Mandar antes del ' + colaFechaCorta(paso.mandar), dias <= 0 ? '#ef4444' : '#f97316') : '');
+        return `<div class="prio-fila${paso?.espera ? ' espera' : ''}" style="--pc:${color}" onclick="${t ? `editTarea('${t.id}')` : `editPedido('${p.id}')`}">
+            <span class="prio-num">${i + 1}</span>
+            <div class="prio-que">
+                <div class="prio-paso">${t ? esc(t.titulo) : (paso.espera ? '⏳ ' : '') + esc(paso.txt)}</div>
+                <div class="prio-det">${t ? esc(t.notas || '') : campanitaAlerta(p) + `<b>${esc(p.cliente_nombre || 'Sin nombre')}</b> · ${esc(p.descripcion || '')}`}</div>
+                ${chips ? `<div class="prio-chips">${chips}</div>` : ''}
+            </div>
+            <div class="prio-fecha">${p && !p.fecha_entrega ? '<span class="prio-sinfecha">Sin fecha<br>ponerle una</span>' : cuando(p ? p.fecha_entrega : t.fecha_limite)}</div>
+            ${t ? `<button class="prio-btn" title="Marcar como hecha" onclick="event.stopPropagation();prioTareaHecha('${t.id}')">✓</button>`
+              : conChinche ? `<button class="prio-btn${it.fijado ? ' on' : ''}" title="${it.fijado ? 'Soltar' : 'Fijar arriba'}" onclick="event.stopPropagation();prioFijar('${p.id}')">📌</button>` : ''}
+        </div>`;
+    };
+    el.innerHTML = `<div style="margin-bottom:24px">
+        <div class="prio-tit"><i data-lucide="list-checks" style="width:16px;height:16px"></i> Qué hago ahora</div>
+        ${items.length ? ver.map(fila).join('') : '<div class="empty-state">No hay nada pendiente</div>'}
+        ${items.length > PRIO_MAX ? `<button class="btn btn-ghost" style="font-size:12px;padding:6px 12px" onclick="prioVerTodo=!prioVerTodo;renderPrioridades()">${prioVerTodo ? 'Ver menos' : `Ver ${items.length - PRIO_MAX} más`}</button>` : ''}
+        ${!listos.length ? '' : `<details class="prio-listos" ${prioListosAbierto ? 'open' : ''} ontoggle="prioListosAbierto=this.open">
+            <summary>Listos para entregar o cobrar: <b>${listos.length}</b>${debe ? ` · falta cobrar <b>${plata(debe)}</b>` : ''}</summary>
+            ${listos.map(p => `<div class="prio-listo" onclick="editPedido('${p.id}')">
+                <span class="prio-listo-txt"><b>${esc(p.cliente_nombre || 'Sin nombre')}</b> · ${esc(p.descripcion || '')}</span>
+                ${p.fecha_entrega && diasParaEntrega(p.fecha_entrega) < 0 ? `<span style="color:#ef4444;font-weight:700;white-space:nowrap">vencido hace ${-diasParaEntrega(p.fecha_entrega)}d</span>` : ''}
+                <span style="white-space:nowrap;min-width:80px;text-align:right">${debeDe(p) ? 'debe ' + plata(debeDe(p)) : p.cobrado ? 'pagado' : 'sin precio'}</span>
+            </div>`).join('')}</details>`}
+    </div>`;
+    lucide.createIcons({ nodes: [el] });
+}
+async function prioFijar(id) {
+    const p = allPedidos.find(x => x.id === id);
+    if (!p) return;
+    const { error } = await sb.from('pedidos').update({ fijado: !p.fijado }).eq('id', id);
+    if (error) { alert('No se pudo fijar: ' + error.message); return; }
+    p.fijado = !p.fijado;
+    renderPrioridades();
+}
+async function prioTareaHecha(id) {
+    const { error } = await sb.from('tareas').update({ completada: true }).eq('id', id);
+    if (error) { alert('No se pudo marcar: ' + error.message); return; }
+    const t = allTareas.find(x => x.id === id);
+    if (t) t.completada = true;
+    renderPrioridades();
 }
 
 // ─── ESTADÍSTICAS ─────────────────────────────────────────────────────────────
@@ -7475,6 +7613,7 @@ function renderCalendario() {
         aviso.style.display = 'none';
         aviso.innerHTML = '';
     }
+    renderPrioridades();
     calAjustarAlto();
 }
 

@@ -63,8 +63,9 @@ Datos del cliente / pedido:
 - `sena` — seña recibida. Lo cobrado = precio si `cobrado`, si no la seña (`cobradoDe`); lo que debe = precio − seña
   (`debeDe`). Se usa en Dashboard, Estadísticas y meta. El balance Eli/Sofi sigue contando solo pedidos cobrados.
 - `notas`
-- `fecha_entrega` — fecha límite para entregar (opcional). En la lista se ve en rojo si venció y en naranja si faltan 2 días o menos; en el inicio aparece en "Entregas próximas" (vence en 3 días o menos).
+- `fecha_entrega` — fecha límite para entregar (opcional). En la lista se ve en rojo si venció y en naranja si faltan 2 días o menos; en el inicio aparece en "Entregas próximas" (vence en 3 días o menos). También ordena "Qué hago ahora".
 - `estado_cambiado_at` — cuándo cambió el estado por última vez (lo completa el front en `cambiarEstado` y en `savePedido` si es nuevo o cambió el estado). Se usa para la alerta "sin movimiento" (`diasSinMovimiento`, campanita al lado del cliente): no entregado y (a) estado quieto 5 días o más, o (b) entrega en 3 días o menos (o vencida) y estado quieto 3 días o más. Si es null, se toma la fecha de carga.
+- `fijado` (boolean) — chinche de "Qué hago ahora": lo deja primero. Si la columna no existe, la chinche no se muestra.
 - `cargado_por` — Eli o Sofi (quién lo cargó)
 - `origen`, `tipo_producto`
 - `medidas` (jsonb) — desglose por tamaño: `[{d: qué es, c: cantidad, w: ancho cm, h: alto cm}]`. Solo con varias medidas (o una con nombre); ahí `cantidad` = total y `ancho_cm`/`alto_cm` quedan null. Leer siempre con `medidasDe(p)` / `areaPedido(p)`.
@@ -131,6 +132,10 @@ pesos y el margen objetivo en %.
 ---
 
 ## Tablero (dashboard)
+
+**Qué hago ahora** (`renderPrioridades`, al lado del Calendario; en el celu, arriba): pedidos por hacer + tareas sueltas, una sola lista para Eli y Sofi. Orden: fijado,
+fecha (si va al plotter, la de mandar), sin fecha al final; a igual fecha, señado y después más días quieto. `prioPaso(p)` dice qué falta.
+Los listos van aparte.
 
 Métricas principales:
 - **Activos** — pedidos con `estado` distinto de `entregado`.
